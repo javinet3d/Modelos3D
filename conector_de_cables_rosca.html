@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>conector de cables rosca</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 y OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    /* Estilo personalizado para deslizadores */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.35);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 16px;
+      width: 16px;
+      border-radius: 50%;
+      background: #2563eb;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      margin-top: -5px;
+      transition: transform 0.12s ease, background-color 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #1d4ed8;
+    }
+    /* Scrollbar discreta en paneles */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.65);
+    }
+  </style>
+</head>
+<body class="bg-slate-900 text-slate-100">
+
+  <!-- Lienzo 3D a pantalla completa -->
+  <div id="canvas-container" class="fixed inset-0 w-screen h-screen"></div>
+
+  <!-- Barra Superior Flotante: Título, Modos de Vista, Fondo y Botón Menú -->
+  <header class="fixed top-3 left-3 right-3 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Izquierda: Toggle menú y branding -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btn-toggle-panel" title="Mostrar u ocultar panel de parámetros"
+        class="flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700/80 shadow-lg backdrop-blur-md transition active:scale-95">
+        <svg id="icon-menu-open" class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span class="text-sm font-semibold hidden sm:inline">Parámetros</span>
+      </button>
+
+      <div class="hidden md:flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900/85 border border-slate-700/70 backdrop-blur-md shadow-lg">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div>
+          <h1 class="text-xs font-bold tracking-wide uppercase text-slate-200">conector de cables rosca</h1>
+          <p class="text-[11px] text-slate-400">Cápsula Macho/Hembra Compresión · STL Manifold</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Centro: Selector de Modo de Visualización -->
+    <div class="flex items-center gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-700/80 backdrop-blur-md shadow-lg pointer-events-auto overflow-x-auto max-w-full">
+      <button data-view="assembled" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition bg-blue-600 text-white shadow">
+        Ensamblado
+      </button>
+      <button data-view="exploded" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:bg-slate-800">
+        Explosionado
+      </button>
+      <button data-view="section" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:bg-slate-800">
+        Corte Sección
+      </button>
+      <button data-view="print" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition text-slate-300 hover:bg-slate-800">
+        Cama Impresión
+      </button>
+    </div>
+
+    <!-- Derecha: Fondo continuo Blanco-Negro + Deshacer -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/90 border border-slate-700/80 backdrop-blur-md shadow-lg" title="Luminosidad del fondo (Negro a Blanco)">
+        <span class="w-3.5 h-3.5 rounded-full bg-black border border-slate-500 inline-block"></span>
+        <input id="bg-lightness" type="range" min="0" max="255" value="28" class="w-20 sm:w-24" />
+        <span class="w-3.5 h-3.5 rounded-full bg-white border border-slate-400 inline-block"></span>
+      </div>
+
+      <button id="btn-undo" disabled title="Deshacer último cambio (Ctrl+Z)"
+        class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700/80 backdrop-blur-md shadow-lg text-xs font-semibold transition">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+        </svg>
+        <span id="undo-count" class="font-mono-num">0/5</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Sub-barra contextual para Explosionado o Vista por Capas (Slicer Z) -->
+  <div id="sub-controls-bar" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col sm:flex-row items-center gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-slate-700/80 backdrop-blur-md shadow-2xl max-w-[95vw]">
+    <!-- Control de Separación Explosionada (visible solo en modo Explosionado) -->
+    <div id="exploded-control" class="hidden items-center gap-2.5">
+      <span class="text-xs font-semibold text-amber-400 whitespace-nowrap">Separación:</span>
+      <input id="explode-dist" type="range" min="0" max="45" step="0.5" value="18" class="w-32 sm:w-40" />
+      <span id="explode-val" class="text-xs font-mono-num text-slate-200 w-12 text-right">18.0 mm</span>
+    </div>
+
+    <!-- Vista por Capas (Layer Slicer Preview Z) -->
+    <div class="flex items-center gap-2.5">
+      <label class="flex items-center gap-1.5 cursor-pointer text-xs font-semibold text-cyan-400 whitespace-nowrap">
+        <input id="layer-slicer-enable" type="checkbox" class="rounded accent-cyan-500 w-3.5 h-3.5" />
+        <span>Capas Z (Slicer)</span>
+      </label>
+      <div id="layer-slicer-controls" class="flex items-center gap-2 opacity-40 pointer-events-none transition-opacity">
+        <input id="layer-z-slider" type="range" min="0.2" max="60" step="0.2" value="60" class="w-28 sm:w-44" />
+        <span id="layer-z-readout" class="text-[11px] font-mono-num text-slate-200 whitespace-nowrap">Z: 60.0mm (C300)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Panel Lateral Izquierdo Desplegable de Parámetros -->
+  <aside id="params-panel"
+    class="fixed top-16 left-3 bottom-16 z-20 w-[340px] sm:w-[375px] max-w-[calc(100vw-24px)] rounded-2xl bg-slate-900/92 border border-slate-700/80 backdrop-blur-xl shadow-2xl flex flex-col transition-transform duration-300 ease-out">
+    
+    <!-- Cabecera del Panel -->
+    <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-white">Parámetros Geométricos</h2>
+        <p class="text-[11px] text-slate-400" id="dimensions-summary">Ø Ext: 16.0 mm · Largo Total: 54.0 mm</p>
+      </div>
+      <button id="btn-reset" title="Restaurar valores por defecto"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-300 border border-slate-700 transition">
+        Restaurar
+      </button>
+    </div>
+
+    <!-- Contenido Scrolleable de Parámetros -->
+    <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+
+      <!-- SECCIÓN 1: Dimensiones del Cable -->
+      <section class="space-y-3">
+        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-400">
+          <span class="w-1.5 h-4 rounded-full bg-blue-500"></span>
+          1. Cable y Cámara Interior
+        </div>
+
+        <div class="param-item" data-param="cableOD">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Ø Exterior del cable (aislamiento)</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="0.1" min="1.0" max="10.0" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="0.1" min="1.0" max="10.0" class="param-range w-full" />
+        </div>
+
+        <div class="param-item" data-param="chamberD">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Ø Cámara empalme (cobre pelado)</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="0.1" min="1.5" max="14.0" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="0.1" min="1.5" max="14.0" class="param-range w-full" />
+        </div>
+      </section>
+
+      <!-- SECCIÓN 2: Tamaño del Conector y Rosca -->
+      <section class="space-y-3 pt-2 border-t border-slate-800/80">
+        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
+          <span class="w-1.5 h-4 rounded-full bg-emerald-500"></span>
+          2. Cápsula y Rosca FDM
+        </div>
+
+        <div class="param-item" data-param="outerD">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Ø Exterior del conector</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="0.5" min="5.0" max="28.0" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="0.5" min="5.0" max="28.0" class="param-range w-full" />
+        </div>
+
+        <div class="param-item" data-param="totalLen">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Largo total cerrado</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="1.0" min="10.0" max="60.0" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="1.0" min="10.0" max="60.0" class="param-range w-full" />
+        </div>
+
+        <div class="param-item" data-param="threadTol">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Holgura radial de rosca (FDM)</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="0.02" min="0.15" max="0.65" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="0.02" min="0.15" max="0.65" class="param-range w-full" />
+        </div>
+
+        <div class="param-item" data-param="layerHeight">
+          <div class="flex justify-between text-xs mb-1">
+            <label class="text-slate-300 font-medium">Altura de capa Slicer (preview Z)</label>
+            <div class="flex items-center gap-1">
+              <input type="number" step="0.04" min="0.08" max="0.32" class="param-num w-14 bg-slate-800 border border-slate-700 rounded px-1.5 py-0.5 text-right font-mono-num text-xs text-white" />
+              <span class="text-slate-400 text-[11px]">mm</span>
+            </div>
+          </div>
+          <input type="range" step="0.04" min="0.08" max="0.32" class="param-range w-full" />
+        </div>
+      </section>
+
+      <!-- Explicación rápida de uso -->
+      <div class="p-3 rounded-xl bg-slate-800/60 border border-slate-700/60 text-[11px] text-slate-300 leading-relaxed">
+        <strong class="text-amber-400">Cómo funciona:</strong> Pasa un cable por cada pieza, retuerce los hilos de cobre en el centro y enrosca ambas mitades. Los conos interiores aprietan el cable contra el cobre impidiendo que se suelte.
+      </div>
+
+      <!-- SECCIÓN 3: JSON Configuración -->
+      <section class="pt-2 border-t border-slate-800/80">
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-export-json" class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition flex items-center justify-center gap-1.5">
+            <span>Exportar JSON</span>
+          </button>
+          <label class="flex-1 py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <span>Importar JSON</span>
+            <input id="input-import-json" type="file" accept=".json" class="hidden" />
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <!-- Pie de Panel: Exportación STL Binario -->
+    <div class="p-4 border-t border-slate-800 bg-slate-950/60 rounded-b-2xl space-y-2.5">
+      <div class="flex flex-col gap-1">
+        <label for="stl-export-mode" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pieza(s) a exportar en STL:</label>
+        <select id="stl-export-mode" class="w-full bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs font-medium text-white focus:outline-none focus:border-blue-500">
+          <option value="all_plate">Ambas piezas juntas (Cama impresión 2 pzs)</option>
+          <option value="male_only">Solo Pieza Macho (Rosca exterior)</option>
+          <option value="female_only">Solo Pieza Hembra (Rosca interior)</option>
+          <option value="separate_files">Archivos STL separados (Macho + Hembra)</option>
+        </select>
+      </div>
+      <button id="btn-export-stl"
+        class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-bold text-xs tracking-wide shadow-lg shadow-blue-900/40 transition active:scale-[0.98] flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>DESCARGAR ARCHIVO .STL</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Toast de Notificación (sin alert()) -->
+  <div id="toast" class="fixed top-16 right-4 z-50 px-4 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-medium shadow-2xl opacity-0 pointer-events-none transition-all duration-300 translate-y-[-8px]">
+    Mensaje
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * CONFIGURACIÓN Y ESTADO PARAMÉTRICO (DISEÑO SIMPLIFICADO 2 PIEZAS)
+     * ============================================================================
+     */
+    const STORAGE_KEY = 'conector_empalme_simple_v2';
+
+    const DEFAULT_PARAMS = {
+      cableOD: 4.5,      // Diámetro exterior del cable con aislamiento (mm)
+      chamberD: 6.8,     // Diámetro interior de la cámara donde va el cobre empalmado (mm)
+      outerD: 15.0,      // Diámetro exterior total de la cápsula (mm)
+      totalLen: 36.0,    // Longitud total del conector cerrado (mm)
+      threadTol: 0.30,   // Holgura radial entre rosca macho y hembra para FDM (mm)
+      layerHeight: 0.20  // Altura de capa para simulación Z Slicer (mm)
+    };
+
+    let params = { ...DEFAULT_PARAMS };
+    let undoStack = [];
+    const MAX_UNDO = 5;
+
+    // Estado de visualización
+    let viewMode = 'assembled'; // 'assembled' | 'exploded' | 'section' | 'print'
+    let explodeDistance = 14.0;
+    let layerSlicerEnabled = false;
+    let layerSlicerZ = 40.0;
+    let isPanelOpen = true;
+
+    // Variables Three.js
+    let scene, camera, renderer, controls;
+    let modelGroup, gridHelper, slicerPlaneMesh;
+    let clippingPlanes = [];
+    let maleGeometry = null;
+    let femaleGeometry = null;
+
+    // Materiales
+    let matMale, matFemale, matCableJacket, matCableCopper;
+
+    /**
+     * ============================================================================
+     * PERSISTENCIA LOCAL, HISTORIAL UNDO Y NOTIFICACIONES
+     * ============================================================================
+     */
+    function saveToLocalStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(params));
+      } catch (e) {
+        console.warn('No se pudo guardar en localStorage:', e);
+      }
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          params = { ...DEFAULT_PARAMS, ...parsed };
+        }
+      } catch (e) {
+        console.warn('No se pudo leer localStorage:', e);
+      }
+    }
+
+    function pushUndoState() {
+      undoStack.push({ ...params });
+      if (undoStack.length > MAX_UNDO) {
+        undoStack.shift();
+      }
+      updateUndoButton();
+    }
+
+    function performUndo() {
+      if (undoStack.length === 0) return;
+      params = undoStack.pop();
+      updateUndoButton();
+      syncUIWithParams();
+      saveToLocalStorage();
+      rebuildAllModels();
+      showToast('Cambio deshecho', 'info');
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btn-undo');
+      const countEl = document.getElementById('undo-count');
+      if (btn && countEl) {
+        btn.disabled = undoStack.length === 0;
+        countEl.textContent = `${undoStack.length}/${MAX_UNDO}`;
+      }
+    }
+
+    let toastTimeout = null;
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      if (!toast) return;
+      toast.textContent = msg;
+      toast.className = 'fixed top-16 right-4 z-50 px-4 py-2.5 rounded-xl border text-white text-xs font-medium shadow-2xl transition-all duration-300';
+      if (type === 'success') {
+        toast.classList.add('bg-emerald-900/95', 'border-emerald-500');
+      } else if (type === 'warn') {
+        toast.classList.add('bg-amber-900/95', 'border-amber-500');
+      } else {
+        toast.classList.add('bg-slate-800/95', 'border-slate-600');
+      }
+      toast.style.opacity = '1';
+      toast.style.transform = 'translateY(0)';
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+      }, 2600);
+    }
+
+    /**
+     * ============================================================================
+     * VALIDACIÓN DE COHERENCIA MECÁNICA DE PARÁMETROS (2 PIEZAS SIMPLES)
+     * ============================================================================
+     */
+    function getValidatedDimensions(p) {
+      const cableR = p.cableOD * 0.5;
+      // La cámara central debe ser al menos 0.4mm más ancha en diámetro que el cable
+      const chamberR = Math.max(p.chamberD * 0.5, cableR + 0.2);
+
+      // Escalar paso, profundidad y pared mínima si el conector es muy fino (hasta 5mm)
+      const isMicro = p.outerD < 8.5;
+      const threadPitch = isMicro ? 1.6 : 2.4;
+      const threadDepth = isMicro ? 0.45 : 0.85;
+      const minWall = isMicro ? 0.85 : 1.6;
+
+      // Garantizar diámetro exterior mínimo de 5.0 mm (radio 2.5 mm) y coherencia con cámara/rosca
+      const minOuterR = Math.max(2.5, chamberR + minWall + threadDepth + p.threadTol + minWall);
+      const outerR = Math.max(p.outerD * 0.5, minOuterR);
+
+      // Radios de rosca hembra y macho
+      const femaleThreadMajorR = outerR - minWall;
+      const femaleThreadMinorR = femaleThreadMajorR - threadDepth;
+      const maleThreadMajorR = femaleThreadMajorR - p.threadTol;
+      const maleThreadMinorR = femaleThreadMinorR - p.threadTol;
+
+      // Longitudes axiales de ambas mitades (escaladas proporcionalmente hasta 10mm)
+      const halfLen = p.totalLen * 0.5;
+      const threadLen = Math.max(3.6, p.totalLen * 0.36); // Tramo roscado ~36% del largo total
+      const coneLen = Math.max(1.5, halfLen * 0.28);     // Rampa cónica interior que prensa el cable
+      const maleTotalLen = halfLen + threadLen * 0.5;
+      const femaleTotalLen = halfLen + threadLen * 0.5;
+
+      return {
+        cableR,
+        chamberR,
+        outerR,
+        threadPitch,
+        threadDepth,
+        femaleThreadMajorR,
+        femaleThreadMinorR,
+        maleThreadMajorR,
+        maleThreadMinorR,
+        halfLen,
+        threadLen,
+        coneLen,
+        maleTotalLen,
+        femaleTotalLen
+      };
+    }
+
+    /**
+     * ============================================================================
+     * MOTOR GEOMÉTRICO MANIFOLD (MALLAS CERRADAS SIN AGUJEROS PARA IMPRESIÓN 3D)
+     * ============================================================================
+     */
+    function threadWave(phase) {
+      const t = phase - Math.floor(phase);
+      if (t < 0.15) return 0.0;
+      if (t < 0.42) return (t - 0.15) / 0.27;
+      if (t < 0.58) return 1.0;
+      if (t < 0.85) return 1.0 - (t - 0.58) / 0.27;
+      return 0.0;
+    }
+
+    function buildManifoldAnnularSolid(stations, radialSegments) {
+      const positions = [];
+      const numY = stations.length;
+      const numTheta = radialSegments;
+      const dTheta = (Math.PI * 2) / numTheta;
+
+      function pushTri(ax, ay, az, bx, by, bz, cx, cy, cz) {
+        positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+      }
+
+      // 1. Superficie Exterior
+      for (let i = 0; i < numY - 1; i++) {
+        const st0 = stations[i];
+        const st1 = stations[i + 1];
+        for (let j = 0; j < numTheta; j++) {
+          const th0 = j * dTheta;
+          const th1 = (j + 1) * dTheta;
+
+          const r00 = st0.rOut(th0), r01 = st0.rOut(th1);
+          const r10 = st1.rOut(th0), r11 = st1.rOut(th1);
+
+          const p00 = [r00 * Math.cos(th0), st0.y, r00 * Math.sin(th0)];
+          const p01 = [r01 * Math.cos(th1), st0.y, r01 * Math.sin(th1)];
+          const p10 = [r10 * Math.cos(th0), st1.y, r10 * Math.sin(th0)];
+          const p11 = [r11 * Math.cos(th1), st1.y, r11 * Math.sin(th1)];
+
+          pushTri(...p00, ...p10, ...p11);
+          pushTri(...p00, ...p11, ...p01);
+        }
+      }
+
+      // 2. Superficie Interior
+      for (let i = 0; i < numY - 1; i++) {
+        const st0 = stations[i];
+        const st1 = stations[i + 1];
+        for (let j = 0; j < numTheta; j++) {
+          const th0 = j * dTheta;
+          const th1 = (j + 1) * dTheta;
+
+          const r00 = st0.rIn(th0), r01 = st0.rIn(th1);
+          const r10 = st1.rIn(th0), r11 = st1.rIn(th1);
+
+          const p00 = [r00 * Math.cos(th0), st0.y, r00 * Math.sin(th0)];
+          const p01 = [r01 * Math.cos(th1), st0.y, r01 * Math.sin(th1)];
+          const p10 = [r10 * Math.cos(th0), st1.y, r10 * Math.sin(th0)];
+          const p11 = [r11 * Math.cos(th1), st1.y, r11 * Math.sin(th1)];
+
+          pushTri(...p00, ...p11, ...p10);
+          pushTri(...p00, ...p01, ...p11);
+        }
+      }
+
+      // 3. Tapa Inferior (y = stations[0].y)
+      {
+        const stB = stations[0];
+        for (let j = 0; j < numTheta; j++) {
+          const th0 = j * dTheta;
+          const th1 = (j + 1) * dTheta;
+
+          const ro0 = stB.rOut(th0), ro1 = stB.rOut(th1);
+          const ri0 = stB.rIn(th0),  ri1 = stB.rIn(th1);
+
+          const po0 = [ro0 * Math.cos(th0), stB.y, ro0 * Math.sin(th0)];
+          const po1 = [ro1 * Math.cos(th1), stB.y, ro1 * Math.sin(th1)];
+          const pi0 = [ri0 * Math.cos(th0), stB.y, ri0 * Math.sin(th0)];
+          const pi1 = [ri1 * Math.cos(th1), stB.y, ri1 * Math.sin(th1)];
+
+          pushTri(...pi0, ...po0, ...po1);
+          pushTri(...pi0, ...po1, ...pi1);
+        }
+      }
+
+      // 4. Tapa Superior (y = stations[last].y)
+      {
+        const stT = stations[numY - 1];
+        for (let j = 0; j < numTheta; j++) {
+          const th0 = j * dTheta;
+          const th1 = (j + 1) * dTheta;
+
+          const ro0 = stT.rOut(th0), ro1 = stT.rOut(th1);
+          const ri0 = stT.rIn(th0),  ri1 = stT.rIn(th1);
+
+          const po0 = [ro0 * Math.cos(th0), stT.y, ro0 * Math.sin(th0)];
+          const po1 = [ro1 * Math.cos(th1), stT.y, ro1 * Math.sin(th1)];
+          const pi0 = [ri0 * Math.cos(th0), stT.y, ri0 * Math.sin(th0)];
+          const pi1 = [ri1 * Math.cos(th1), stT.y, ri1 * Math.sin(th1)];
+
+          pushTri(...pi0, ...po1, ...po0);
+          pushTri(...pi0, ...pi1, ...po1);
+        }
+      }
+
+      return positions;
+    }
+
+    /**
+     * PIEZA 1: CUERPO MACHO (Base plana en Y=0 por donde entra el cable, rosca macho en la parte superior)
+     * - Al enroscar, su rampa cónica interior empuja y comprime el aislamiento del cable contra el empalme.
+     * - Exterior con agarre estriado suave para girar con los dedos sin herramientas.
+     */
+    function createMalePartGeometry(p) {
+      const d = getValidatedDimensions(p);
+      const radialSegs = 64;
+      const numSteps = Math.max(40, Math.ceil(d.maleTotalLen / 0.25));
+      const stations = [];
+
+      const bodyEnd = d.maleTotalLen - d.threadLen; // Fin del agarre exterior, inicio de rosca macho
+      const cableInletR = d.cableR + 0.15;         // Orificio ajustado al aislamiento del cable
+
+      for (let i = 0; i <= numSteps; i++) {
+        const y = (i / numSteps) * d.maleTotalLen;
+
+        stations.push({
+          y,
+          rIn: () => {
+            // Tramo 1: Paso ajustado del cable [0, coneStart]
+            // Tramo 2: Rampa cónica de compresión hacia la cámara de empalme
+            // Tramo 3: Cámara ancha para el cobre empalmado
+            const coneStart = bodyEnd - d.coneLen;
+            if (y <= coneStart) {
+              // Ligero avellanado en y=0 para meter fácil el cable
+              const entryFlare = y < 1.0 ? (1.0 - y) * 0.35 : 0;
+              return cableInletR + entryFlare;
+            } else if (y <= bodyEnd) {
+              const t = (y - coneStart) / d.coneLen;
+              return cableInletR + t * (d.chamberR - cableInletR);
+            } else {
+              return d.chamberR;
+            }
+          },
+          rOut: (theta) => {
+            if (y <= bodyEnd) {
+              // Cuerpo exterior de agarre con chaflán en la base Y=0
+              const chamfer = y < 1.2 ? (1.2 - y) * 0.8 : 0;
+              const grip = 0.32 * Math.cos(theta * 16);
+              return d.outerR - chamfer + grip;
+            } else {
+              // Zona roscada macho (rosca estándar a derechas)
+              const localY = y - bodyEnd;
+              const fadeIn = Math.min(1.0, localY / 1.0);
+              const fadeOut = Math.min(1.0, (d.threadLen - localY) / 1.2);
+              const env = Math.max(0, Math.min(fadeIn, fadeOut));
+              const phase = (localY / d.threadPitch) + (theta / (Math.PI * 2));
+              return d.maleThreadMinorR + threadWave(phase) * d.threadDepth * env;
+            }
+          }
+        });
+      }
+
+      const positions = buildManifoldAnnularSolid(stations, radialSegs);
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    /**
+     * PIEZA 2: CAPUCHÓN HEMBRA (Rosca interior en la base Y=0..threadLen, rampa cónica y salida de cable arriba)
+     * - Al enroscar sobre la pieza macho, su rampa cónica interior comprime el aislamiento del segundo cable
+     *   hacia la cámara central de empalme.
+     */
+    function createFemalePartGeometry(p) {
+      const d = getValidatedDimensions(p);
+      const radialSegs = 64;
+      const numSteps = Math.max(40, Math.ceil(d.femaleTotalLen / 0.25));
+      const stations = [];
+
+      const cableInletR = d.cableR + 0.15;
+      const coneEnd = Math.min(d.femaleTotalLen - 1.5, d.threadLen + d.coneLen);
+
+      for (let i = 0; i <= numSteps; i++) {
+        const y = (i / numSteps) * d.femaleTotalLen;
+
+        stations.push({
+          y,
+          rIn: (theta) => {
+            if (y <= d.threadLen) {
+              // Zona roscada interior (hembra, rosca estándar a derechas)
+              const fadeIn = Math.min(1.0, y / 1.0);
+              const fadeOut = Math.min(1.0, (d.threadLen - y) / 1.0);
+              const env = Math.max(0, Math.min(fadeIn, fadeOut));
+              const phase = (y / d.threadPitch) + (theta / (Math.PI * 2));
+              return d.femaleThreadMajorR - threadWave(phase) * d.threadDepth * env;
+            } else if (y <= coneEnd) {
+              // Rampa cónica de compresión desde el fondo de la rosca hasta el paso del cable
+              const t = (y - d.threadLen) / Math.max(0.5, coneEnd - d.threadLen);
+              const startR = Math.min(d.femaleThreadMajorR, d.chamberR + 0.4);
+              return startR + t * (cableInletR - startR);
+            } else {
+              // Tramo de salida ajustado al aislamiento del cable con ligero avellanado exterior
+              const exitFlare = y > d.femaleTotalLen - 1.0 ? (y - (d.femaleTotalLen - 1.0)) * 0.35 : 0;
+              return cableInletR + exitFlare;
+            }
+          },
+          rOut: (theta) => {
+            // Exterior estriado a juego con la pieza macho y chaflanes en extremos
+            const chamferBottom = y < 1.2 ? (1.2 - y) * 0.8 : 0;
+            const chamferTop = y > d.femaleTotalLen - 1.2 ? (y - (d.femaleTotalLen - 1.2)) * 0.8 : 0;
+            const grip = 0.32 * Math.cos(theta * 16);
+            return d.outerR - chamferBottom - chamferTop + grip;
+          }
+        });
+      }
+
+      const positions = buildManifoldAnnularSolid(stations, radialSegs);
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    /**
+     * ============================================================================
+     * EXPORTADOR STL BINARIO DIRECTO DESDE BUFFERGEOMETRY
+     * ============================================================================
+     */
+    function geometryToBinarySTL(items) {
+      let totalTriangles = 0;
+      for (const item of items) {
+        const pos = item.geometry.getAttribute('position');
+        totalTriangles += Math.floor(pos.count / 3);
+      }
+
+      const bufferSize = 84 + totalTriangles * 50;
+      const buffer = new ArrayBuffer(bufferSize);
+      const view = new DataView(buffer);
+
+      const header = 'Binary STL - Conector Empalme Rosca 3D';
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < header.length ? header.charCodeAt(i) : 0);
+      }
+      view.setUint32(80, totalTriangles, true);
+
+      let offset = 84;
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const vC = new THREE.Vector3();
+      const cb = new THREE.Vector3();
+      const ab = new THREE.Vector3();
+
+      for (const item of items) {
+        const pos = item.geometry.getAttribute('position');
+        const mat = item.matrix || new THREE.Matrix4();
+
+        for (let i = 0; i < pos.count; i += 3) {
+          vA.fromBufferAttribute(pos, i).applyMatrix4(mat);
+          vB.fromBufferAttribute(pos, i + 1).applyMatrix4(mat);
+          vC.fromBufferAttribute(pos, i + 2).applyMatrix4(mat);
+
+          cb.subVectors(vC, vB);
+          ab.subVectors(vA, vB);
+          cb.cross(ab).normalize();
+
+          view.setFloat32(offset, cb.x, true); offset += 4;
+          view.setFloat32(offset, cb.y, true); offset += 4;
+          view.setFloat32(offset, cb.z, true); offset += 4;
+
+          view.setFloat32(offset, vA.x, true); offset += 4;
+          view.setFloat32(offset, vA.y, true); offset += 4;
+          view.setFloat32(offset, vA.z, true); offset += 4;
+
+          view.setFloat32(offset, vB.x, true); offset += 4;
+          view.setFloat32(offset, vB.y, true); offset += 4;
+          view.setFloat32(offset, vB.z, true); offset += 4;
+
+          view.setFloat32(offset, vC.x, true); offset += 4;
+          view.setFloat32(offset, vC.y, true); offset += 4;
+          view.setFloat32(offset, vC.z, true); offset += 4;
+
+          view.setUint16(offset, 0, true); offset += 2;
+        }
+      }
+
+      return buffer;
+    }
+
+    function downloadArrayBuffer(buffer, filename) {
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function handleExportSTL() {
+      if (!maleGeometry || !femaleGeometry) return;
+      const mode = document.getElementById('stl-export-mode').value;
+      const d = getValidatedDimensions(params);
+
+      // Rotación +90° en X para convertir eje Y de Three.js en eje Z vertical de impresora 3D
+      const rotX90 = new THREE.Matrix4().makeRotationX(Math.PI * 0.5);
+      // Para la pieza hembra, la invertimos boca abajo (-90° en X + traslado en Z) para que apoye en su cara plana superior sin soportes
+      const rotFemalePrint = new THREE.Matrix4()
+        .makeTranslation(0, 0, d.femaleTotalLen)
+        .multiply(new THREE.Matrix4().makeRotationX(-Math.PI * 0.5));
+
+      if (mode === 'male_only') {
+        const stl = geometryToBinarySTL([{ geometry: maleGeometry, matrix: rotX90 }]);
+        downloadArrayBuffer(stl, `conector_cables_rosca_macho_${params.cableOD}mm.stl`);
+        showToast('STL Pieza Macho descargado', 'success');
+      } else if (mode === 'female_only') {
+        const stl = geometryToBinarySTL([{ geometry: femaleGeometry, matrix: rotFemalePrint }]);
+        downloadArrayBuffer(stl, `conector_cables_rosca_hembra_${params.cableOD}mm.stl`);
+        showToast('STL Pieza Hembra descargado (orientada sin soportes)', 'success');
+      } else if (mode === 'separate_files') {
+        const stlMale = geometryToBinarySTL([{ geometry: maleGeometry, matrix: rotX90 }]);
+        downloadArrayBuffer(stlMale, `1_conector_cables_rosca_macho_${params.cableOD}mm.stl`);
+
+        setTimeout(() => {
+          const stlFemale = geometryToBinarySTL([{ geometry: femaleGeometry, matrix: rotFemalePrint }]);
+          downloadArrayBuffer(stlFemale, `2_conector_cables_rosca_hembra_${params.cableOD}mm.stl`);
+          showToast('Descargados STL separados (Macho + Hembra sin soportes)', 'success');
+        }, 350);
+      } else {
+        // Ambas piezas juntas en cama de impresión (Z = 0, hembra invertida sin soportes)
+        const spacing = d.outerR + 3.5;
+        const mMale = new THREE.Matrix4().makeTranslation(-spacing, 0, 0).multiply(rotX90);
+        const mFemale = new THREE.Matrix4().makeTranslation(spacing, 0, 0).multiply(rotFemalePrint);
+
+        const stlAll = geometryToBinarySTL([
+          { geometry: maleGeometry, matrix: mMale },
+          { geometry: femaleGeometry, matrix: mFemale }
+        ]);
+        downloadArrayBuffer(stlAll, `conector_de_cables_rosca_${params.cableOD}mm.stl`);
+        showToast('STL Conjunto 2 piezas descargado', 'success');
+      }
+    }
+
+    /**
+     * ============================================================================
+     * ESCENA 3D THREE.JS, ILUMINACIÓN Y RENDERIZADO
+     * ============================================================================
+     */
+    function initThreeJS() {
+      const container = document.getElementById('canvas-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#1c1c1e');
+
+      camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.5, 1000);
+      camera.position.set(36, 28, 44);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.localClippingEnabled = true;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.minDistance = 10;
+      controls.maxDistance = 220;
+
+      // Iluminación
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.85);
+      hemiLight.position.set(0, 80, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+      keyLight.position.set(45, 75, 55);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      keyLight.shadow.camera.near = 10;
+      keyLight.shadow.camera.far = 200;
+      const sBound = 55;
+      keyLight.shadow.camera.left = -sBound;
+      keyLight.shadow.camera.right = sBound;
+      keyLight.shadow.camera.top = sBound;
+      keyLight.shadow.camera.bottom = -sBound;
+      keyLight.shadow.bias = -0.0005;
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+      fillLight.position.set(-55, 25, -40);
+      scene.add(fillLight);
+
+      // Rejilla de cama de impresión
+      gridHelper = new THREE.GridHelper(140, 28, 0x3b82f6, 0x475569);
+      gridHelper.material.opacity = 0.28;
+      gridHelper.material.transparent = true;
+      scene.add(gridHelper);
+
+      // Materiales PBR
+      matMale = new THREE.MeshStandardMaterial({
+        color: 0x3b82f6,
+        roughness: 0.36,
+        metalness: 0.12,
+        side: THREE.DoubleSide
+      });
+
+      matFemale = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        roughness: 0.34,
+        metalness: 0.15,
+        side: THREE.DoubleSide
+      });
+
+      matCableJacket = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.65,
+        metalness: 0.05,
+        side: THREE.DoubleSide
+      });
+
+      matCableCopper = new THREE.MeshStandardMaterial({
+        color: 0xd97706,
+        roughness: 0.28,
+        metalness: 0.85,
+        side: THREE.DoubleSide
+      });
+
+      // Plano visual translúcido para el modo Slicer Z
+      const slicerPlaneGeo = new THREE.PlaneGeometry(95, 95);
+      slicerPlaneGeo.rotateX(-Math.PI / 2);
+      const slicerPlaneMat = new THREE.MeshBasicMaterial({
+        color: 0x06b6d4,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      slicerPlaneMesh = new THREE.Mesh(slicerPlaneGeo, slicerPlaneMat);
+      slicerPlaneMesh.visible = false;
+      scene.add(slicerPlaneMesh);
+
+      modelGroup = new THREE.Group();
+      scene.add(modelGroup);
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    /**
+     * Reconstruye las mallas 3D según los parámetros y el modo de visualización activo
+     */
+    function rebuildAllModels() {
+      if (maleGeometry) maleGeometry.dispose();
+      if (femaleGeometry) femaleGeometry.dispose();
+
+      while (modelGroup.children.length > 0) {
+        modelGroup.remove(modelGroup.children[0]);
+      }
+
+      const d = getValidatedDimensions(params);
+
+      maleGeometry = createMalePartGeometry(params);
+      femaleGeometry = createFemalePartGeometry(params);
+
+      const meshMale = new THREE.Mesh(maleGeometry, matMale);
+      meshMale.castShadow = true;
+      meshMale.receiveShadow = true;
+
+      const meshFemale = new THREE.Mesh(femaleGeometry, matFemale);
+      meshFemale.castShadow = true;
+      meshFemale.receiveShadow = true;
+
+      let maxHeightY = 0;
+
+      if (viewMode === 'print') {
+        // Cama de Impresión: ambas piezas verticales apoyadas sobre Y = 0 sin soportes
+        // La pieza hembra se gira 180° (boca abajo) para que la rosca mire hacia arriba y la rampa cónica se imprima en ángulo positivo
+        gridHelper.position.y = 0;
+        const spacing = d.outerR + 3.5;
+
+        meshMale.rotation.set(0, 0, 0);
+        meshMale.position.set(-spacing, 0, 0);
+
+        meshFemale.rotation.set(Math.PI, 0, 0);
+        meshFemale.position.set(spacing, d.femaleTotalLen, 0);
+
+        modelGroup.add(meshMale, meshFemale);
+        maxHeightY = Math.max(d.maleTotalLen, d.femaleTotalLen);
+      } else {
+        // Modos Ensamblado, Explosionado o Corte Sección (Horizontal en X)
+        const exp = (viewMode === 'exploded') ? explodeDistance : 0;
+
+        const assemblyHolder = new THREE.Group();
+        assemblyHolder.rotation.z = -Math.PI / 2;
+
+        // Pieza Macho a la izquierda (-Y local -> -X global)
+        meshMale.position.set(0, -d.halfLen - exp * 0.5, 0);
+
+        // Pieza Hembra a la derecha (+Y local -> +X global)
+        meshFemale.position.set(0, (d.halfLen - d.threadLen) + exp * 0.5, 0);
+
+        assemblyHolder.add(meshMale, meshFemale);
+        buildReferenceCables(assemblyHolder, d, exp);
+
+        const liftY = d.outerR + 4;
+        assemblyHolder.position.y = liftY;
+        gridHelper.position.y = 0;
+
+        modelGroup.add(assemblyHolder);
+        maxHeightY = liftY + d.outerR + 2;
+      }
+
+      // Actualizar resumen dimensional en UI
+      document.getElementById('dimensions-summary').textContent =
+        `Ø Ext: ${(d.outerR * 2).toFixed(1)} mm · Largo Cerrado: ${params.totalLen.toFixed(1)} mm`;
+
+      updateLayerSlicerBounds(maxHeightY);
+      applyClippingPlanes();
+    }
+
+    /**
+     * Cables ilustrativos (aislamiento + cobre retorcido en la cámara central)
+     */
+    function buildReferenceCables(parentGroup, d, exp) {
+      const cableShift = exp * 0.65;
+      const jacketLen = 22;
+      const chamberHalf = d.threadLen * 0.65;
+
+      const jacketGeo = new THREE.CylinderGeometry(d.cableR, d.cableR, jacketLen, 32);
+      const jacket1 = new THREE.Mesh(jacketGeo, matCableJacket);
+      jacket1.position.y = chamberHalf + jacketLen * 0.5 + cableShift;
+
+      const jacket2 = new THREE.Mesh(jacketGeo, matCableJacket);
+      jacket2.position.y = -(chamberHalf + jacketLen * 0.5 + cableShift);
+
+      // Hilos de cobre pelados empalmados en el centro
+      const copperR = Math.max(0.8, d.cableR * 0.55);
+      const copperLen = chamberHalf * 1.8;
+      const copperGeo = new THREE.CylinderGeometry(copperR, copperR, copperLen, 24);
+
+      const copper1 = new THREE.Mesh(copperGeo, matCableCopper);
+      copper1.position.set(copperR * 0.45, cableShift * 0.35, 0);
+
+      const copper2 = new THREE.Mesh(copperGeo, matCableCopper);
+      copper2.position.set(-copperR * 0.45, -cableShift * 0.35, 0);
+
+      parentGroup.add(jacket1, jacket2, copper1, copper2);
+    }
+
+    /**
+     * ============================================================================
+     * CORTE TRANSVERSAL Y VISTA POR CAPAS (LAYER SLICER PREVIEW Z)
+     * ============================================================================
+     */
+    function updateLayerSlicerBounds(maxHeightY) {
+      const slider = document.getElementById('layer-z-slider');
+      const maxZ = Math.ceil(maxHeightY + 2);
+      slider.max = maxZ.toFixed(1);
+      slider.step = params.layerHeight.toFixed(2);
+      if (parseFloat(slider.value) > maxZ || !layerSlicerEnabled) {
+        slider.value = maxZ;
+        layerSlicerZ = maxZ;
+      }
+      updateLayerSlicerReadout();
+    }
+
+    function updateLayerSlicerReadout() {
+      const zVal = parseFloat(document.getElementById('layer-z-slider').value);
+      layerSlicerZ = zVal;
+      const layerNum = Math.max(1, Math.round(zVal / params.layerHeight));
+      document.getElementById('layer-z-readout').textContent =
+        `Z: ${zVal.toFixed(2)}mm (Capa ${layerNum})`;
+    }
+
+    function applyClippingPlanes() {
+      clippingPlanes = [];
+
+      if (viewMode === 'section') {
+        clippingPlanes.push(new THREE.Plane(new THREE.Vector3(0, 0, -1), 0));
+      }
+
+      if (layerSlicerEnabled) {
+        clippingPlanes.push(new THREE.Plane(new THREE.Vector3(0, -1, 0), layerSlicerZ));
+        slicerPlaneMesh.visible = true;
+        slicerPlaneMesh.position.y = layerSlicerZ;
+      } else {
+        slicerPlaneMesh.visible = false;
+      }
+
+      matMale.clippingPlanes = clippingPlanes;
+      matFemale.clippingPlanes = clippingPlanes;
+      matCableJacket.clippingPlanes = clippingPlanes;
+      matCableCopper.clippingPlanes = clippingPlanes;
+    }
+
+    /**
+     * ============================================================================
+     * SINCRONIZACIÓN DE CONTROLES INTERACTIVOS
+     * ============================================================================
+     */
+    function syncUIWithParams() {
+      document.querySelectorAll('.param-item').forEach((item) => {
+        const key = item.dataset.param;
+        if (!(key in params)) return;
+        const range = item.querySelector('.param-range');
+        const num = item.querySelector('.param-num');
+        range.value = params[key];
+        num.value = params[key];
+      });
+    }
+
+    function bindUIEvents() {
+      // Vincular cada parámetro (deslizador + input numérico)
+      document.querySelectorAll('.param-item').forEach((item) => {
+        const key = item.dataset.param;
+        const range = item.querySelector('.param-range');
+        const num = item.querySelector('.param-num');
+
+        let undoCaptured = false;
+
+        range.addEventListener('pointerdown', () => {
+          undoCaptured = false;
+        });
+
+        range.addEventListener('input', () => {
+          if (!undoCaptured) {
+            pushUndoState();
+            undoCaptured = true;
+          }
+          const val = parseFloat(range.value);
+          params[key] = val;
+          num.value = val;
+          saveToLocalStorage();
+          rebuildAllModels();
+        });
+
+        num.addEventListener('change', () => {
+          pushUndoState();
+          let val = parseFloat(num.value);
+          const min = parseFloat(num.min);
+          const max = parseFloat(num.max);
+          if (isNaN(val)) val = DEFAULT_PARAMS[key];
+          val = Math.max(min, Math.min(max, val));
+          params[key] = val;
+          num.value = val;
+          range.value = val;
+          saveToLocalStorage();
+          rebuildAllModels();
+        });
+      });
+
+      // Botones de Modo de Visualización
+      document.querySelectorAll('.view-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          viewMode = btn.dataset.view;
+          document.querySelectorAll('.view-btn').forEach((b) => {
+            b.classList.remove('bg-blue-600', 'text-white', 'shadow');
+            b.classList.add('text-slate-300', 'hover:bg-slate-800');
+          });
+          btn.classList.add('bg-blue-600', 'text-white', 'shadow');
+          btn.classList.remove('text-slate-300', 'hover:bg-slate-800');
+
+          const expCtrl = document.getElementById('exploded-control');
+          if (viewMode === 'exploded') {
+            expCtrl.classList.remove('hidden');
+            expCtrl.classList.add('flex');
+          } else {
+            expCtrl.classList.add('hidden');
+            expCtrl.classList.remove('flex');
+          }
+
+          rebuildAllModels();
+        });
+      });
+
+      // Deslizador de distancia explosionada
+      const expSlider = document.getElementById('explode-dist');
+      expSlider.addEventListener('input', () => {
+        explodeDistance = parseFloat(expSlider.value);
+        document.getElementById('explode-val').textContent = `${explodeDistance.toFixed(1)} mm`;
+        rebuildAllModels();
+      });
+
+      // Control continuo de oscuridad del fondo (Negro #000000 a Blanco #ffffff)
+      const bgSlider = document.getElementById('bg-lightness');
+      bgSlider.addEventListener('input', () => {
+        const v = parseInt(bgSlider.value, 10);
+        const hex = v.toString(16).padStart(2, '0');
+        scene.background = new THREE.Color(`#${hex}${hex}${hex}`);
+        // Ajustar color de rejilla para mantener contraste
+        gridHelper.material.color.setHex(v > 140 ? 0x64748b : 0x475569);
+      });
+
+      // Vista por Capas (Slicer Z)
+      const slicerCheckbox = document.getElementById('layer-slicer-enable');
+      const slicerControls = document.getElementById('layer-slicer-controls');
+      const slicerSlider = document.getElementById('layer-z-slider');
+
+      slicerCheckbox.addEventListener('change', () => {
+        layerSlicerEnabled = slicerCheckbox.checked;
+        if (layerSlicerEnabled) {
+          slicerControls.classList.remove('opacity-40', 'pointer-events-none');
+          // Iniciar al 65% de altura para ver inmediatamente el corte por capas
+          const midZ = parseFloat(slicerSlider.max) * 0.65;
+          slicerSlider.value = midZ.toFixed(2);
+        } else {
+          slicerControls.classList.add('opacity-40', 'pointer-events-none');
+        }
+        updateLayerSlicerReadout();
+        applyClippingPlanes();
+      });
+
+      slicerSlider.addEventListener('input', () => {
+        updateLayerSlicerReadout();
+        applyClippingPlanes();
+      });
+
+      // Ocultar / Mostrar panel de parámetros
+      const panel = document.getElementById('params-panel');
+      document.getElementById('btn-toggle-panel').addEventListener('click', () => {
+        isPanelOpen = !isPanelOpen;
+        if (isPanelOpen) {
+          panel.style.transform = 'translateX(0)';
+        } else {
+          panel.style.transform = 'translateX(calc(-100% - 24px))';
+        }
+      });
+
+      // Deshacer (Botón + Ctrl+Z)
+      document.getElementById('btn-undo').addEventListener('click', performUndo);
+      window.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+          e.preventDefault();
+          performUndo();
+        }
+      });
+
+      // Restaurar valores por defecto
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        pushUndoState();
+        params = { ...DEFAULT_PARAMS };
+        syncUIWithParams();
+        saveToLocalStorage();
+        rebuildAllModels();
+        showToast('Valores por defecto restaurados', 'info');
+      });
+
+      // Exportar parámetros JSON
+      document.getElementById('btn-export-json').addEventListener('click', () => {
+        const jsonStr = JSON.stringify(params, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `parametros_conector_rosca_${params.cableOD}mm.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Configuración JSON exportada', 'success');
+      });
+
+      // Importar parámetros JSON
+      document.getElementById('input-import-json').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const loaded = JSON.parse(ev.target.result);
+            pushUndoState();
+            params = { ...DEFAULT_PARAMS, ...loaded };
+            syncUIWithParams();
+            saveToLocalStorage();
+            rebuildAllModels();
+            showToast('Parámetros JSON cargados correctamente', 'success');
+          } catch (err) {
+            showToast('Archivo JSON inválido', 'warn');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+
+      // Exportar STL
+      document.getElementById('btn-export-stl').addEventListener('click', handleExportSTL);
+    }
+
+    /**
+     * ============================================================================
+     * BUCLE DE ANIMACIÓN E INICIALIZACIÓN
+     * ============================================================================
+     */
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.onload = function () {
+      loadFromLocalStorage();
+      initThreeJS();
+      syncUIWithParams();
+      bindUIEvents();
+      rebuildAllModels();
+      animate();
+    };
+  </script>
+</body>
+</html>
