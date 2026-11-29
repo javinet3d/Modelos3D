@@ -1,621 +1,829 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Bisel Automotriz 140x180mm - Pestaña Curva de Espesor Constante</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bisel Automotriz CAD 3D 140×180 mm — Generador STL Estanco</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Three.js y OrbitControls -->
+  <!-- Three.js r128 y OrbitControls -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
   <style>
-    body {
-      overflow-x: hidden;
+    * {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+    body, html {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
       user-select: none;
     }
     #viewport3D canvas {
-      outline: none;
       display: block;
       width: 100% !important;
       height: 100% !important;
+      outline: none;
     }
-    /* Estilo de barras de desplazamiento personalizadas */
+    /* Custom Sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.25);
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #14b8a6;
+      border: 2px solid #ffffff;
+      margin-top: -5px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+      transition: transform 0.1s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    /* Custom Scrollbar */
     ::-webkit-scrollbar {
-      width: 6px;
+      width: 5px;
     }
     ::-webkit-scrollbar-track {
-      background: #0f172a;
+      background: rgba(15, 23, 42, 0.4);
     }
     ::-webkit-scrollbar-thumb {
-      background: #334155;
-      border-radius: 3px;
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 999px;
     }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+<body class="bg-slate-950 text-slate-100 relative w-full h-full">
 
-  <!-- Encabezado Superior -->
-  <header class="border-b border-slate-800 bg-slate-900/95 backdrop-blur px-4 sm:px-6 py-2.5 flex items-center justify-between z-20">
-    <div class="flex items-center gap-3">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-400/20 to-teal-500/20 border border-teal-500/40 flex items-center justify-center text-teal-400 font-bold text-xs tracking-tight">
-        CAD
-      </div>
-      <div>
-        <h1 class="text-xs sm:text-sm font-bold text-white tracking-wide">Cerquillo / Embellecedor 140 × 180 mm</h1>
-        <p class="text-[11px] text-slate-400">Pestaña superior con curvatura continua interior-exterior de espesor constante</p>
+  <!-- Lienzo 3D a pantalla completa (100% Viewport) -->
+  <div id="viewport3D" class="fixed inset-0 w-full h-full z-0 cursor-grab active:cursor-grabbing"></div>
+
+  <!-- Barra Flotante Superior Minimalista -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Identificador de pieza & Botón Desplegar Parámetros -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="btnToggleDrawer" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-white border border-slate-700/80 shadow-xl backdrop-blur-md text-xs font-semibold transition active:scale-95">
+        <svg class="w-4 h-4 text-teal-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+        </svg>
+        <span id="lblToggleDrawer">Parámetros</span>
+      </button>
+
+      <!-- Botón Deshacer (Historial de 5 pasos) -->
+      <button id="btnUndo" disabled title="Deshacer último cambio (Ctrl+Z)" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none text-slate-200 border border-slate-700/80 shadow-xl backdrop-blur-md text-xs font-medium transition active:scale-95">
+        <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6" />
+        </svg>
+        <span>Deshacer <span id="lblUndoCount" class="font-mono text-[11px] text-amber-400">(0/5)</span></span>
+      </button>
+
+      <!-- Badge de Integridad Manifold -->
+      <div id="badgeManifold" class="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/85 border border-emerald-500/40 shadow-lg backdrop-blur-md text-[11px] font-mono text-emerald-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="lblManifoldStatus">Manifold OK • 0 huecos</span>
       </div>
     </div>
-    
-    <div class="flex items-center gap-2">
-      <!-- Selector de Modo de Inspección y Material -->
-      <button id="btnSlicerSim" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-medium text-xs border border-emerald-500/40 transition flex items-center gap-1.5" title="Simular capas horizontales de impresión idénticas a Cura">
-        <svg class="w-3.5 h-3.5 stroke-current fill-none" viewBox="0 0 24 24" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        <span id="txtSlicerBtn">Simulador Capas Cura</span>
-      </button>
 
-      <button id="btnClipPlane" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-medium text-xs border border-amber-500/40 transition flex items-center gap-1.5" title="Corte transversal para comprobar el grosor constante de la pestaña superior curvada">
-        <svg class="w-3.5 h-3.5 stroke-current fill-none" viewBox="0 0 24 24" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="4" y1="13" x2="20" y2="13"/></svg>
-        <span>Ver Corte Sólido</span>
-      </button>
-
-      <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
-        <button id="matChrome" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">Cromo</button>
-        <button id="matMatte" class="px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 font-medium border border-teal-500/40 transition">ABS Slicer</button>
-        <button id="matWire" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition">Malla</button>
+    <!-- Controles Rápidos de Inspección, Material y Fondo -->
+    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+      <!-- Control de Oscuridad del Fondo (0% Blanco a 100% Negro) -->
+      <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-900/90 border border-slate-700/80 shadow-xl backdrop-blur-md text-xs">
+        <svg class="w-3.5 h-3.5 text-amber-300 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <path fill-rule="evenodd" d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" clip-rule="evenodd" />
+        </svg>
+        <input type="range" id="slBgDarkness" min="0" max="100" step="1" value="94" class="w-20 sm:w-24" title="Oscuridad de fondo (0% Blanco puro a 100% Negro puro)" />
+        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+          <path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z" />
+        </svg>
+        <span id="lblBgDarkness" class="font-mono text-[10px] text-slate-300 w-7 text-right">94%</span>
       </div>
+
+      <!-- Vista por Capas (Slicer 3D Layer Preview) -->
+      <button id="btnSlicerMode" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 shadow-xl backdrop-blur-md text-xs font-semibold transition active:scale-95">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+        </svg>
+        <span>Vista Capas Slicer</span>
+      </button>
+
+      <!-- Selector de Material -->
+      <div class="flex items-center bg-slate-900/90 p-1 rounded-xl border border-slate-700/80 shadow-xl backdrop-blur-md text-[11px]">
+        <button id="matSolid" class="px-2.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-semibold border border-teal-500/40 transition">Sólido CAD</button>
+        <button id="matChrome" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Cromo</button>
+        <button id="matWire" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">Malla</button>
+      </div>
+
+      <!-- Descarga Rápida STL -->
+      <button id="btnQuickSTL" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-bold shadow-xl shadow-teal-500/20 text-xs transition active:scale-95">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Descargar STL</span>
+      </button>
     </div>
   </header>
 
-  <!-- Cuerpo Principal: Visor 3D + Panel de Parámetros -->
-  <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+  <!-- Panel Flotante de Vista por Capas (Slicer Layer Preview) -->
+  <div id="slicerPanel" class="hidden fixed top-16 right-3 z-20 w-80 sm:w-96 bg-slate-900/95 backdrop-blur-md border border-emerald-500/50 rounded-2xl p-3.5 shadow-2xl">
+    <div class="flex items-center justify-between mb-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+        <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">Simulador de Capas (0.20 mm)</span>
+      </div>
+      <button id="btnCloseSlicer" class="text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800">Cerrar</button>
+    </div>
+    <div class="flex justify-between items-center text-[11px] font-mono text-slate-300 mb-1.5">
+      <span id="lblLayerNum">Capa: 45 / 72</span>
+      <span id="lblLayerZ" class="text-emerald-400 font-bold">Z = -3.00 mm</span>
+    </div>
+    <input type="range" id="slSlicerZ" min="-25" max="10" step="0.2" value="-2.0" class="w-full mb-2" />
+    <div class="flex items-center justify-between text-[11px] text-slate-400">
+      <span>Sección transversal maciza en amarillo</span>
+      <label class="flex items-center gap-1.5 cursor-pointer text-slate-200">
+        <input type="checkbox" id="chkShowCap" checked class="accent-emerald-400 rounded" />
+        <span>Relleno interior</span>
+      </label>
+    </div>
+  </div>
 
-    <!-- Visor 3D Three.js -->
-    <main class="flex-1 relative bg-gradient-to-b from-slate-950 via-[#0a0f1d] to-slate-950 min-h-[440px] lg:min-h-0 flex flex-col">
-      <div id="viewport3D" class="w-full flex-1 relative cursor-grab active:cursor-grabbing"></div>
+  <!-- Presets de Cámara y Telemetría Inferior -->
+  <div class="fixed bottom-3 left-3 right-3 z-10 flex flex-col sm:flex-row sm:items-end justify-between gap-2 pointer-events-none">
+    <!-- Botones de Vista de Cámara -->
+    <div class="flex flex-wrap gap-1.5 pointer-events-auto">
+      <button id="camIso" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition">Isométrica</button>
+      <button id="camShortArc" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-teal-500/40 text-[11px] font-medium text-teal-300 backdrop-blur shadow transition">Alzado Borde Corto (Z)</button>
+      <button id="camInnerWall" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition">Pared Interior & Filete</button>
+      <button id="camTop" class="px-2.5 py-1.5 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition">Planta (140×180)</button>
+    </div>
 
-      <!-- Control Deslizante de Capas cuando el Simulador Slicer está activo -->
-      <div id="slicerSliderContainer" class="hidden absolute top-14 left-3 right-3 sm:right-auto sm:w-80 bg-slate-900/90 backdrop-blur-md p-2.5 rounded-xl border border-emerald-500/40 shadow-xl z-20">
-        <div class="flex justify-between items-center text-xs text-emerald-300 font-mono mb-1">
-          <span>Altura de corte capa Z:</span>
-          <span id="lblLayerHeight" class="font-bold">Z = 0.0 mm</span>
+    <!-- Telemetría CAD en Tiempo Real -->
+    <div class="bg-slate-900/85 backdrop-blur-md border border-slate-800 rounded-xl px-3.5 py-2 text-[11px] font-mono text-slate-300 shadow-xl pointer-events-auto flex flex-wrap items-center gap-x-4 gap-y-1">
+      <span><strong class="text-slate-400">Dim:</strong> <span id="statDim" class="text-white">140×180 mm</span></span>
+      <span><strong class="text-slate-400">Flecha Z:</strong> <span id="statSagitta" class="text-amber-400">4.21 mm</span></span>
+      <span><strong class="text-slate-400">Volumen:</strong> <span id="statVolume" class="text-teal-300">18.45 cm³</span></span>
+      <span><strong class="text-slate-400">Triángulos:</strong> <span id="statTris" class="text-slate-200">5,376</span></span>
+    </div>
+  </div>
+
+  <!-- Panel Lateral Deslizable de Parámetros (Oculto por defecto) -->
+  <aside id="paramDrawer" class="fixed top-0 left-0 bottom-0 z-30 w-full max-w-[390px] bg-slate-900/95 backdrop-blur-xl border-r border-slate-800 shadow-2xl transform -translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <!-- Cabecera del Panel -->
+    <div class="px-4 py-3.5 border-b border-slate-800 flex items-center justify-between">
+      <div>
+        <h2 class="text-sm font-bold text-white tracking-wide">Parámetros CAD 3D</h2>
+        <p class="text-[11px] text-slate-400">Bisel 140×180 mm • Malla Manifold Estanca</p>
+      </div>
+      <button id="btnCloseDrawer" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition" title="Ocultar panel">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Cuerpo con Sliders Paramétricos -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-3.5">
+
+      <!-- 1. Curvatura Borde Corto Eje Z -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span class="font-medium text-slate-200">Curvatura Eje Z (Borde Corto)</span>
+          <span id="valShortCurve" class="font-mono font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/50">10.0°</span>
         </div>
-        <input type="range" id="slLayerHeight" min="-25" max="10" step="0.2" value="0" 
-               class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-400">
+        <p class="text-[10px] text-slate-400 mb-1.5">Puente continuo de esquina a esquina en X ∈ [-70, +70 mm].</p>
+        <input type="range" id="slShortCurve" min="0" max="25" step="0.5" value="10" class="w-full" />
       </div>
 
-      <!-- Presets de Cámara Fotográfica -->
-      <div class="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10">
-        <button id="camIso" class="px-2.5 py-1.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition">
-          Isométrica
-        </button>
-        <button id="camSideCurve" class="px-2.5 py-1.5 rounded-lg bg-teal-950/80 hover:bg-teal-900 border border-teal-500/40 text-[11px] font-medium text-teal-300 backdrop-blur shadow transition" title="Vista frontal del borde corto arqueado de esquina a esquina">
-          Borde Corto Arqueado (Captura 1)
-        </button>
-        <button id="camRearCorner" class="px-2.5 py-1.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition" title="Vista igual a Captura 2">
-          Pared Interior (Captura 2)
-        </button>
-        <button id="camTop" class="px-2.5 py-1.5 rounded-lg bg-slate-900/85 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-medium text-slate-200 backdrop-blur shadow transition">
-          Plano Superior
-        </button>
+      <!-- 2. Curvatura Transversal Arqueada del Bloque Superior -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span class="font-medium text-slate-200">Abombado Transversal Superior</span>
+          <span id="valCrownArch" class="font-mono font-bold text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800/50">1.2 mm</span>
+        </div>
+        <p class="text-[10px] text-slate-400 mb-1.5">Curva arqueada desde el filete interior al borde exterior manteniendo grosor constante.</p>
+        <input type="range" id="slCrownArch" min="0" max="4.0" step="0.1" value="1.2" class="w-full" />
       </div>
 
-      <!-- Métricas y Cotas Dinámicas en Pantalla -->
-      <div class="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-84 bg-slate-900/90 backdrop-blur-md p-3 rounded-xl border border-slate-800 text-xs font-mono space-y-1 shadow-2xl pointer-events-none z-10">
-        <div class="flex justify-between text-slate-400">
-          <span>Dimensiones ext.:</span>
-          <span id="statDim" class="text-teal-300 font-semibold">140.0 × 180.0 mm</span>
+      <!-- 3. Filete de Transición Base-Pared -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span class="font-medium text-slate-200">Radio Filete Unión Pared-Base</span>
+          <span id="valFillet" class="font-mono font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/50">2.5 mm</span>
         </div>
-        <div class="flex justify-between text-slate-400">
-          <span>Flecha / Sagitta Arco Corto:</span>
-          <span id="statSagitta" class="text-amber-400 font-bold">h = 4.2 mm</span>
-        </div>
-        <div class="flex justify-between text-slate-400">
-          <span>Curva Bloque Superior (Int→Ext):</span>
-          <span id="statTopCurve" class="text-cyan-400 font-bold">Δv = 1.5 mm (Grosor cte.)</span>
-        </div>
-        <div class="flex justify-between text-slate-400">
-          <span>Inclinación pared (Draft):</span>
-          <span id="statDraft" class="text-teal-400 font-bold">5.0° hacia el interior</span>
-        </div>
-        <div class="flex justify-between text-slate-400">
-          <span>Radio de acuerdo (Filete):</span>
-          <span id="statFillet" class="text-emerald-400 font-bold">R = 3.0 mm</span>
-        </div>
-        <div class="flex justify-between text-slate-400">
-          <span>Estado Malla Slicer:</span>
-          <span class="text-emerald-400 font-bold">✓ 100% Watertight Manifold</span>
-        </div>
-      </div>
-    </main>
-
-    <!-- Panel Lateral de Ajustes de Ingeniería -->
-    <aside class="w-full lg:w-[410px] bg-slate-900/95 border-t lg:border-t-0 lg:border-l border-slate-800 p-4 sm:p-5 overflow-y-auto flex flex-col justify-between">
-      
-      <div class="space-y-3.5">
-        <div>
-          <h2 class="text-xs font-bold text-teal-400 uppercase tracking-wider mb-0.5">Parámetros Geométricos (Solid Sweep)</h2>
-          <p class="text-[11px] text-slate-400 leading-snug">El bloque superior se curva desde el interior hacia el exterior manteniendo constante el grosor sólido base en todo su recorrido.</p>
-        </div>
-
-        <!-- 1. Curvatura del Borde Corto (Captura 1) -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-amber-400"></span> Arco Completo Borde Corto (X: -70 a +70mm)
-            </span>
-            <span id="valShortCurve" class="font-mono font-bold text-amber-400 bg-amber-950/60 px-2 py-0.5 rounded border border-amber-800/50">10.0°</span>
-          </div>
-          <input type="range" id="slShortCurve" min="0" max="25" step="0.5" value="10" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-400">
-        </div>
-
-        <!-- 2. Curvatura del Bloque Superior (Desde Interior hacia Exterior manteniendo grosor) -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-cyan-500/40">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-cyan-400"></span> Curvatura Pestaña Superior (Int. → Ext.)
-            </span>
-            <span id="valTopCurve" class="font-mono font-bold text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800/50">1.5 mm</span>
-          </div>
-          <p class="text-[10px] text-slate-400 mb-1.5">Curva todo el bloque superior desde el interior hacia el exterior manteniendo constante su grosor.</p>
-          <input type="range" id="slTopCurve" min="0.0" max="6.0" step="0.2" value="1.5" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-cyan-400">
-        </div>
-
-        <!-- 3. Radio de Transición / Filete de Unión entre Pared y Pestaña -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Radio Fusión en Codo (Refuerzo Unión)
-            </span>
-            <span id="valFillet" class="font-mono font-bold text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/50">3.0 mm</span>
-          </div>
-          <input type="range" id="slFillet" min="0.5" max="6.0" step="0.25" value="3.0" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-emerald-400">
-        </div>
-
-        <!-- 4. Inclinación de la Pared (Draft Angle) -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200 flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-teal-400"></span> Inclinación Pared Interior (Draft)
-            </span>
-            <span id="valDraft" class="font-mono font-bold text-teal-400 bg-teal-950/60 px-2 py-0.5 rounded border border-teal-800/50">5.0°</span>
-          </div>
-          <input type="range" id="slDraft" min="0" max="20" step="0.5" value="5" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400">
-        </div>
-
-        <!-- 5. Altura de Pared Interior -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200">Profundidad Falda Interior</span>
-            <span id="valWallH" class="font-mono font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded">16.0 mm</span>
-          </div>
-          <input type="range" id="slWallH" min="6" max="35" step="1" value="16" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400">
-        </div>
-
-        <!-- 6. Pestaña Superior y Grosor Sólido Base (Mínimo desde 1.0 mm) -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-            <div class="flex justify-between items-center text-xs mb-1">
-              <span class="font-medium text-slate-300">Ancho Pestaña</span>
-              <span id="valLip" class="font-mono text-teal-400 font-bold">8.0 mm</span>
-            </div>
-            <input type="range" id="slLip" min="5" max="16" step="0.5" value="8" 
-                   class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400">
-          </div>
-
-          <div class="bg-slate-950/70 p-3 rounded-xl border border-teal-500/40">
-            <div class="flex justify-between items-center text-xs mb-1">
-              <span class="font-medium text-slate-200">Grosor Sólido Base</span>
-              <span id="valThickness" class="font-mono text-teal-400 font-bold">2.0 mm</span>
-            </div>
-            <input type="range" id="slThickness" min="1.0" max="6.0" step="0.1" value="2.0" 
-                   class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400">
-          </div>
-        </div>
-
-        <!-- 7. Grosor de Falda Vertical -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200">Grosor Pared Vertical (Falda)</span>
-            <span id="valWallThick" class="font-mono font-bold text-amber-400 bg-slate-800 px-2 py-0.5 rounded">2.8 mm</span>
-          </div>
-          <input type="range" id="slWallThick" min="1.2" max="6.0" step="0.2" value="2.8" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-amber-400">
-        </div>
-
-        <!-- 8. Radio de Esquinas -->
-        <div class="bg-slate-950/70 p-3 rounded-xl border border-slate-800/90">
-          <div class="flex justify-between items-center text-xs mb-1">
-            <span class="font-medium text-slate-200">Radio de Esquinas Exterior</span>
-            <span id="valRadius" class="font-mono font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded">20 mm</span>
-          </div>
-          <input type="range" id="slRadius" min="12" max="35" step="1" value="20" 
-                 class="w-full h-1.5 bg-slate-800 rounded-lg appearance-none cursor-pointer accent-teal-400">
-        </div>
-
+        <input type="range" id="slFillet" min="0.5" max="6.0" step="0.25" value="2.5" class="w-full" />
       </div>
 
-      <!-- Zona de Descargas / Exportación CAD -->
-      <div class="mt-5 pt-3.5 border-t border-slate-800 space-y-2">
-        <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Archivos de Fabricación (Sin Fallos de Slicing)</h3>
+      <!-- 4. Ángulo de Desmoldeo Pared Interior (Draft Angle) -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span class="font-medium text-slate-200">Inclinación Pared Interior (Draft)</span>
+          <span id="valDraft" class="font-mono font-bold text-teal-400 bg-teal-950/60 px-2 py-0.5 rounded border border-teal-800/50">5.0°</span>
+        </div>
+        <input type="range" id="slDraft" min="0" max="20" step="0.5" value="5" class="w-full" />
+      </div>
 
-        <!-- STL 3D Watertight -->
-        <button id="btnExportSTL" class="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 active:scale-[0.98] text-slate-950 font-bold py-2.5 px-4 rounded-xl shadow-lg shadow-teal-500/20 text-xs transition">
-          <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          <span>Descargar STL 3D Sólido (Cura / Prusa / Bambu)</span>
-        </button>
+      <!-- 5. Grosores Sólidos (Mínimo 1.0 mm) -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center text-[11px] mb-1">
+            <span class="font-medium text-slate-200">Grosor Base</span>
+            <span id="valBaseThick" class="font-mono font-bold text-teal-300">2.5 mm</span>
+          </div>
+          <input type="range" id="slBaseThick" min="1.0" max="6.0" step="0.1" value="2.5" class="w-full" />
+        </div>
 
-        <!-- SVG Plano Técnico -->
-        <button id="btnExportSVG" class="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-750 active:scale-[0.98] text-slate-200 hover:text-white font-medium py-2 px-3 rounded-xl border border-slate-700 text-xs transition">
-          <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
-            <circle cx="8.5" cy="8.5" r="1.5" />
-            <polyline points="21 15 16 10 5 21" />
-          </svg>
-          <span>Descargar SVG (Plano 2D con Alzado y Sección)</span>
-        </button>
-
-        <!-- OBJ 3D -->
-        <button id="btnExportOBJ" class="w-full flex items-center justify-center gap-2 bg-slate-800/80 hover:bg-slate-750 active:scale-[0.98] text-slate-300 hover:text-white font-normal py-2 px-3 rounded-xl border border-slate-700/70 text-xs transition">
-          <span>Descargar Malla OBJ 3D (.obj)</span>
-        </button>
-
-        <div id="toastExport" class="h-4 text-[11px] font-medium text-teal-400 text-center opacity-0 transition-opacity">
-          ¡Archivo descargado!
+        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center text-[11px] mb-1">
+            <span class="font-medium text-slate-200">Grosor Pared</span>
+            <span id="valWallThick" class="font-mono font-bold text-teal-300">2.5 mm</span>
+          </div>
+          <input type="range" id="slWallThick" min="1.0" max="6.0" step="0.1" value="2.5" class="w-full" />
         </div>
       </div>
 
-    </aside>
+      <!-- 6. Ancho Perfil y Altura Pared Interior -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center text-[11px] mb-1">
+            <span class="font-medium text-slate-200">Ancho Marco</span>
+            <span id="valLipWidth" class="font-mono font-bold text-slate-200">8.0 mm</span>
+          </div>
+          <input type="range" id="slLipWidth" min="4.0" max="18.0" step="0.5" value="8.0" class="w-full" />
+        </div>
+
+        <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+          <div class="flex justify-between items-center text-[11px] mb-1">
+            <span class="font-medium text-slate-200">Altura Pared</span>
+            <span id="valWallH" class="font-mono font-bold text-slate-200">12.0 mm</span>
+          </div>
+          <input type="range" id="slWallH" min="4.0" max="30.0" step="0.5" value="12.0" class="w-full" />
+        </div>
+      </div>
+
+      <!-- 7. Radio de Esquinas -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1">
+          <span class="font-medium text-slate-200">Radio de Esquinas Exteriores</span>
+          <span id="valRadius" class="font-mono font-bold text-slate-200 bg-slate-800 px-2 py-0.5 rounded">20.0 mm</span>
+        </div>
+        <input type="range" id="slRadius" min="8" max="38" step="1" value="20" class="w-full" />
+      </div>
+
+      <!-- Persistencia Local y Presets JSON -->
+      <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Almacenamiento y Presets JSON</span>
+          <button id="btnResetDefaults" class="text-[10px] text-rose-400 hover:underline">Restaurar fábrica</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btnSaveLocal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-slate-700 transition">Guardar Local</button>
+          <button id="btnLoadLocal" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-medium border border-slate-700 transition">Cargar Local</button>
+          <button id="btnExportJSON" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-teal-300 text-[11px] font-medium border border-teal-800/50 transition">Exportar JSON</button>
+          <button id="btnImportJSON" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 text-[11px] font-medium border border-amber-800/50 transition">Importar JSON</button>
+          <input type="file" id="fileInputJSON" accept=".json,application/json" class="hidden" />
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie del Panel: Exportaciones CAD -->
+    <div class="p-4 border-t border-slate-800 bg-slate-900 space-y-2">
+      <button id="btnExportSTL" class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 hover:from-teal-400 hover:to-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-teal-500/20 transition active:scale-[0.98]">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+        </svg>
+        <span>Descargar STL Binario (bisel_curvo_140x180.stl)</span>
+      </button>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="btnExportOBJ" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">Descargar OBJ 3D</button>
+        <button id="btnExportSVG" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">Descargar SVG 2D</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Notificación Toast Flotante -->
+  <div id="toastMsg" class="fixed bottom-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-xl bg-slate-900/95 border border-teal-500/50 text-teal-300 text-xs font-semibold shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200">
+    Acción completada
   </div>
 
   <script>
-    // Dimensiones nominales en milímetros
-    const FRAME_WIDTH = 140.0;  // Eje X (borde corto)
-    const FRAME_HEIGHT = 180.0; // Eje Y (borde largo)
+    // =========================================================================
+    // 1. CONSTANTES Y CONFIGURACIÓN POR DEFECTO
+    // =========================================================================
+    const FRAME_WIDTH = 140.0;   // Ancho exterior X (mm)
+    const FRAME_HEIGHT = 180.0;  // Alto exterior Y (mm)
+    const STORAGE_KEY = 'bisel_cad_140x180_params_v1';
+    const MAX_UNDO_STEPS = 5;
 
-    // Referencias DOM
-    const slShortCurve = document.getElementById('slShortCurve');
-    const slTopCurve = document.getElementById('slTopCurve');
-    const slFillet = document.getElementById('slFillet');
-    const slDraft = document.getElementById('slDraft');
-    const slWallH = document.getElementById('slWallH');
-    const slLip = document.getElementById('slLip');
-    const slThickness = document.getElementById('slThickness');
-    const slWallThick = document.getElementById('slWallThick');
-    const slRadius = document.getElementById('slRadius');
+    const DEFAULT_PARAMS = {
+      shortCurve: 10.0,   // Ángulo de arco en eje Z en borde corto (grados)
+      crownArch: 1.2,     // Flecha transversal del bloque superior (mm)
+      fillet: 2.5,        // Radio del filete de unión base-pared (mm)
+      draft: 5.0,         // Ángulo de desmoldeo pared interior (grados)
+      baseThick: 2.5,     // Grosor sólido del bloque superior (mín 1.0 mm)
+      wallThick: 2.5,     // Grosor sólido de la pared interior (mín 1.0 mm)
+      lipWidth: 8.0,      // Ancho total del marco/pestaña superior (mm)
+      wallH: 12.0,        // Altura/profundidad de la pared interior (mm)
+      radius: 20.0        // Radio de esquinas exteriores (mm)
+    };
 
-    const valShortCurve = document.getElementById('valShortCurve');
-    const valTopCurve = document.getElementById('valTopCurve');
-    const valFillet = document.getElementById('valFillet');
-    const valDraft = document.getElementById('valDraft');
-    const valWallH = document.getElementById('valWallH');
-    const valLip = document.getElementById('valLip');
-    const valThickness = document.getElementById('valThickness');
-    const valWallThick = document.getElementById('valWallThick');
-    const valRadius = document.getElementById('valRadius');
+    let currentParams = { ...DEFAULT_PARAMS };
+    let undoStack = [];
 
-    const statDim = document.getElementById('statDim');
-    const statSagitta = document.getElementById('statSagitta');
-    const statTopCurve = document.getElementById('statTopCurve');
-    const statDraft = document.getElementById('statDraft');
-    const statFillet = document.getElementById('statFillet');
-    const toastExport = document.getElementById('toastExport');
+    // =========================================================================
+    // 2. REFERENCIAS DOM
+    // =========================================================================
+    const paramDrawer = document.getElementById('paramDrawer');
+    const btnToggleDrawer = document.getElementById('btnToggleDrawer');
+    const btnCloseDrawer = document.getElementById('btnCloseDrawer');
+    const btnUndo = document.getElementById('btnUndo');
+    const lblUndoCount = document.getElementById('lblUndoCount');
 
-    // Botones de cámara y corte
-    const camIso = document.getElementById('camIso');
-    const camSideCurve = document.getElementById('camSideCurve');
-    const camRearCorner = document.getElementById('camRearCorner');
-    const camTop = document.getElementById('camTop');
-    const btnClipPlane = document.getElementById('btnClipPlane');
-    const btnSlicerSim = document.getElementById('btnSlicerSim');
-    const slicerSliderContainer = document.getElementById('slicerSliderContainer');
-    const slLayerHeight = document.getElementById('slLayerHeight');
-    const lblLayerHeight = document.getElementById('lblLayerHeight');
+    const slBgDarkness = document.getElementById('slBgDarkness');
+    const lblBgDarkness = document.getElementById('lblBgDarkness');
 
-    // Botones de material
-    const matChrome = document.getElementById('matChrome');
-    const matMatte = document.getElementById('matMatte');
-    const matWire = document.getElementById('matWire');
+    const btnSlicerMode = document.getElementById('btnSlicerMode');
+    const slicerPanel = document.getElementById('slicerPanel');
+    const btnCloseSlicer = document.getElementById('btnCloseSlicer');
+    const slSlicerZ = document.getElementById('slSlicerZ');
+    const lblLayerNum = document.getElementById('lblLayerNum');
+    const lblLayerZ = document.getElementById('lblLayerZ');
+    const chkShowCap = document.getElementById('chkShowCap');
 
-    // Botones de exportación
-    const btnExportSTL = document.getElementById('btnExportSTL');
-    const btnExportSVG = document.getElementById('btnExportSVG');
-    const btnExportOBJ = document.getElementById('btnExportOBJ');
+    const sliders = {
+      shortCurve: document.getElementById('slShortCurve'),
+      crownArch: document.getElementById('slCrownArch'),
+      fillet: document.getElementById('slFillet'),
+      draft: document.getElementById('slDraft'),
+      baseThick: document.getElementById('slBaseThick'),
+      wallThick: document.getElementById('slWallThick'),
+      lipWidth: document.getElementById('slLipWidth'),
+      wallH: document.getElementById('slWallH'),
+      radius: document.getElementById('slRadius')
+    };
 
-    // Inicialización del entorno Three.js
+    const labels = {
+      shortCurve: document.getElementById('valShortCurve'),
+      crownArch: document.getElementById('valCrownArch'),
+      fillet: document.getElementById('valFillet'),
+      draft: document.getElementById('valDraft'),
+      baseThick: document.getElementById('valBaseThick'),
+      wallThick: document.getElementById('valWallThick'),
+      lipWidth: document.getElementById('valLipWidth'),
+      wallH: document.getElementById('valWallH'),
+      radius: document.getElementById('valRadius')
+    };
+
+    function showToast(msg) {
+      const toast = document.getElementById('toastMsg');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2400);
+    }
+
+    // =========================================================================
+    // 3. GESTIÓN DE DRAWER, UNDO (5 PASOS) Y PERSISTENCIA
+    // =========================================================================
+    let isDrawerOpen = false;
+    function setDrawerState(open) {
+      isDrawerOpen = open;
+      if (open) {
+        paramDrawer.classList.remove('-translate-x-full');
+        paramDrawer.classList.add('translate-x-0');
+      } else {
+        paramDrawer.classList.remove('translate-x-0');
+        paramDrawer.classList.add('-translate-x-full');
+      }
+    }
+
+    btnToggleDrawer.addEventListener('click', () => setDrawerState(!isDrawerOpen));
+    btnCloseDrawer.addEventListener('click', () => setDrawerState(false));
+
+    function pushUndoState(snapshot) {
+      // Evitar duplicados exactos
+      if (undoStack.length > 0) {
+        const last = undoStack[undoStack.length - 1];
+        if (JSON.stringify(last) === JSON.stringify(snapshot)) return;
+      }
+      undoStack.push({ ...snapshot });
+      if (undoStack.length > MAX_UNDO_STEPS) {
+        undoStack.shift();
+      }
+      updateUndoUI();
+    }
+
+    function updateUndoUI() {
+      lblUndoCount.textContent = `(${undoStack.length}/${MAX_UNDO_STEPS})`;
+      btnUndo.disabled = undoStack.length === 0;
+    }
+
+    function performUndo() {
+      if (undoStack.length === 0) return;
+      const prev = undoStack.pop();
+      currentParams = { ...prev };
+      syncUIFromParams();
+      rebuildSceneModel();
+      saveToLocalStorage(true);
+      updateUndoUI();
+      showToast(`Cambio deshecho (${undoStack.length}/${MAX_UNDO_STEPS} restantes)`);
+    }
+
+    btnUndo.addEventListener('click', performUndo);
+    window.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        performUndo();
+      }
+    });
+
+    function saveToLocalStorage(silent = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(currentParams));
+        if (!silent) showToast('Configuración guardada en el navegador');
+      } catch (err) {
+        console.warn('No se pudo guardar en localStorage:', err);
+      }
+    }
+
+    function loadFromLocalStorage(silent = false) {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          currentParams = { ...DEFAULT_PARAMS, ...parsed };
+          if (!silent) showToast('Configuración cargada desde almacenamiento local');
+          return true;
+        }
+      } catch (err) {
+        console.warn('Error leyendo localStorage:', err);
+      }
+      return false;
+    }
+
+    document.getElementById('btnSaveLocal').addEventListener('click', () => saveToLocalStorage(false));
+    document.getElementById('btnLoadLocal').addEventListener('click', () => {
+      pushUndoState(currentParams);
+      if (loadFromLocalStorage(false)) {
+        syncUIFromParams();
+        rebuildSceneModel();
+      } else {
+        showToast('No hay datos previos guardados');
+      }
+    });
+
+    document.getElementById('btnResetDefaults').addEventListener('click', () => {
+      pushUndoState(currentParams);
+      currentParams = { ...DEFAULT_PARAMS };
+      syncUIFromParams();
+      rebuildSceneModel();
+      saveToLocalStorage(true);
+      showToast('Valores de fábrica restaurados');
+    });
+
+    document.getElementById('btnExportJSON').addEventListener('click', () => {
+      const payload = {
+        model: 'Bisel_Automotriz_140x180mm',
+        version: '2.0',
+        timestamp: new Date().toISOString(),
+        parameters: currentParams
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      triggerDownload(blob, 'bisel_140x180_preset.json');
+    });
+
+    const fileInputJSON = document.getElementById('fileInputJSON');
+    document.getElementById('btnImportJSON').addEventListener('click', () => fileInputJSON.click());
+    fileInputJSON.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const imported = data.parameters ? data.parameters : data;
+          pushUndoState(currentParams);
+          currentParams = { ...DEFAULT_PARAMS, ...imported };
+          syncUIFromParams();
+          rebuildSceneModel();
+          saveToLocalStorage(true);
+          showToast('Preset JSON importado correctamente');
+        } catch (err) {
+          showToast('Error: archivo JSON inválido');
+        }
+      };
+      reader.readAsText(file);
+      fileInputJSON.value = '';
+    });
+
+    function syncUIFromParams() {
+      sliders.shortCurve.value = currentParams.shortCurve;
+      sliders.crownArch.value = currentParams.crownArch;
+      sliders.fillet.value = currentParams.fillet;
+      sliders.draft.value = currentParams.draft;
+      sliders.baseThick.value = currentParams.baseThick;
+      sliders.wallThick.value = currentParams.wallThick;
+      sliders.lipWidth.value = currentParams.lipWidth;
+      sliders.wallH.value = currentParams.wallH;
+      sliders.radius.value = currentParams.radius;
+
+      labels.shortCurve.textContent = `${currentParams.shortCurve.toFixed(1)}°`;
+      labels.crownArch.textContent = `${currentParams.crownArch.toFixed(1)} mm`;
+      labels.fillet.textContent = `${currentParams.fillet.toFixed(2)} mm`;
+      labels.draft.textContent = `${currentParams.draft.toFixed(1)}°`;
+      labels.baseThick.textContent = `${currentParams.baseThick.toFixed(1)} mm`;
+      labels.wallThick.textContent = `${currentParams.wallThick.toFixed(1)} mm`;
+      labels.lipWidth.textContent = `${currentParams.lipWidth.toFixed(1)} mm`;
+      labels.wallH.textContent = `${currentParams.wallH.toFixed(1)} mm`;
+      labels.radius.textContent = `${currentParams.radius.toFixed(1)} mm`;
+    }
+
+    // =========================================================================
+    // 4. ESCENA THREE.JS, LUCES, CÁMARA Y FONDO DINÁMICO (BLANCO <-> NEGRO)
+    // =========================================================================
     const container = document.getElementById('viewport3D');
     const scene = new THREE.Scene();
 
-    const camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 1, 2000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.5, 2500);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.2;
     renderer.localClippingEnabled = true;
     container.appendChild(renderer.domElement);
 
     const controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
-    controls.dampingFactor = 0.08;
+    controls.dampingFactor = 0.07;
 
-    // Plano de corte para inspección de sólidos
-    const clipPlane = new THREE.Plane(new THREE.Vector3(1, 0, 0), 0);
-    let isClippingActive = false;
+    // Rejilla de referencia milimétrica
+    let gridHelper = new THREE.GridHelper(280, 28, 0x0d9488, 0x334155);
+    gridHelper.rotation.x = Math.PI / 2;
+    gridHelper.position.z = -22;
+    scene.add(gridHelper);
 
-    // Plano horizontal para simulación de capas Slicer
-    const slicerPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
-    let isSlicerActive = false;
+    // Control de oscuridad del fondo (0% = #ffffff Blanco, 100% = #000000 Negro)
+    function updateBackgroundDarkness(percent) {
+      const p = Math.max(0, Math.min(100, percent));
+      lblBgDarkness.textContent = `${p}%`;
+      const lum = Math.round(255 * (1 - p / 100));
+      const bgColor = new THREE.Color(`rgb(${lum},${lum},${lum})`);
+      scene.background = bgColor;
 
-    btnClipPlane.addEventListener('click', () => {
-      isClippingActive = !isClippingActive;
-      isSlicerActive = false;
-      slicerSliderContainer.classList.add('hidden');
-      updateClippingPlanes();
-      btnClipPlane.className = isClippingActive
-        ? "px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs border border-amber-400 transition flex items-center gap-1.5"
-        : "px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-medium text-xs border border-amber-500/40 transition flex items-center gap-1.5";
-      btnSlicerSim.className = "px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-medium text-xs border border-emerald-500/40 transition flex items-center gap-1.5";
-    });
-
-    btnSlicerSim.addEventListener('click', () => {
-      isSlicerActive = !isSlicerActive;
-      isClippingActive = false;
-      if (isSlicerActive) {
-        slicerSliderContainer.classList.remove('hidden');
-        slLayerHeight.value = 0;
-        slicerPlane.constant = 0;
-        lblLayerHeight.textContent = `Z = 0.0 mm`;
-      } else {
-        slicerSliderContainer.classList.add('hidden');
-      }
-      updateClippingPlanes();
-      btnSlicerSim.className = isSlicerActive
-        ? "px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs border border-emerald-400 transition flex items-center gap-1.5"
-        : "px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 font-medium text-xs border border-emerald-500/40 transition flex items-center gap-1.5";
-      btnClipPlane.className = "px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-medium text-xs border border-amber-500/40 transition flex items-center gap-1.5";
-    });
-
-    slLayerHeight.addEventListener('input', () => {
-      const zVal = parseFloat(slLayerHeight.value);
-      slicerPlane.constant = zVal;
-      lblLayerHeight.textContent = `Z = ${zVal.toFixed(1)} mm`;
-    });
-
-    function updateClippingPlanes() {
-      const planes = [];
-      if (isClippingActive) planes.push(clipPlane);
-      if (isSlicerActive) planes.push(slicerPlane);
-      activeMaterial.clippingPlanes = planes.length > 0 ? planes : null;
-      activeMaterial.clipShadows = true;
-      activeMaterial.needsUpdate = true;
+      // Ajustar colores de rejilla para mantener legibilidad tanto en blanco como en negro
+      scene.remove(gridHelper);
+      const centerColor = p > 50 ? 0x14b8a6 : 0x0284c7;
+      const gridColor = p > 50 ? 0x1e293b : 0xcbd5e1;
+      gridHelper = new THREE.GridHelper(280, 28, centerColor, gridColor);
+      gridHelper.rotation.x = Math.PI / 2;
+      gridHelper.position.z = -22;
+      scene.add(gridHelper);
     }
 
-    // Entorno HDR reflectante procedural
-    function createStudioEnvironment() {
-      const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    slBgDarkness.addEventListener('input', () => {
+      updateBackgroundDarkness(parseInt(slBgDarkness.value, 10));
+    });
+    updateBackgroundDarkness(94);
+
+    // Entorno reflectante HDR procedural
+    function buildStudioEnv() {
+      const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
-      envScene.background = new THREE.Color(0x0a101d);
+      envScene.background = new THREE.Color(0x111827);
 
-      const geoLight = new THREE.PlaneGeometry(120, 30);
-      const matLight = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const panelGeo = new THREE.PlaneGeometry(140, 40);
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const skyMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd });
 
-      const l1 = new THREE.Mesh(geoLight, matLight);
-      l1.position.set(0, 100, 80);
-      l1.rotation.x = Math.PI / 3;
-      envScene.add(l1);
+      const p1 = new THREE.Mesh(panelGeo, whiteMat);
+      p1.position.set(0, 110, 90);
+      p1.rotation.x = Math.PI / 3;
+      envScene.add(p1);
 
-      const l2 = new THREE.Mesh(geoLight, matLight);
-      l2.position.set(100, -80, 50);
-      l2.rotation.y = -Math.PI / 3;
-      envScene.add(l2);
+      const p2 = new THREE.Mesh(panelGeo, skyMat);
+      p2.position.set(120, -90, 60);
+      p2.rotation.y = -Math.PI / 3;
+      envScene.add(p2);
 
-      const l3 = new THREE.Mesh(geoLight, new THREE.MeshBasicMaterial({ color: 0x93c5fd }));
-      l3.position.set(-90, -40, -40);
-      envScene.add(l3);
+      const p3 = new THREE.Mesh(panelGeo, whiteMat);
+      p3.position.set(-120, -40, -60);
+      p3.rotation.y = Math.PI / 3;
+      envScene.add(p3);
 
-      const renderTarget = pmremGenerator.fromScene(envScene);
-      return renderTarget.texture;
+      return pmrem.fromScene(envScene).texture;
     }
 
-    const envMapTexture = createStudioEnvironment();
-    scene.environment = envMapTexture;
+    const envTexture = buildStudioEnv();
+    scene.environment = envTexture;
 
-    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.1);
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 1.0);
     scene.add(hemiLight);
 
-    const mainKeyLight = new THREE.DirectionalLight(0xffffff, 1.5);
-    mainKeyLight.position.set(150, -180, 200);
-    scene.add(mainKeyLight);
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(160, -200, 220);
+    scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.0);
-    rimLight.position.set(-150, 180, -100);
-    scene.add(rimLight);
+    const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.85);
+    fillLight.position.set(-160, 180, 100);
+    scene.add(fillLight);
 
-    const groundGrid = new THREE.GridHelper(300, 30, 0x0ea5e9, 0x1e293b);
-    groundGrid.rotation.x = Math.PI / 2;
-    groundGrid.position.z = -25;
-    scene.add(groundGrid);
+    const bottomLight = new THREE.DirectionalLight(0xfde68a, 0.55);
+    bottomLight.position.set(0, 0, -200);
+    scene.add(bottomLight);
+
+    // Materiales
+    const solidCadMaterial = new THREE.MeshStandardMaterial({
+      color: 0x14b8a6,
+      metalness: 0.25,
+      roughness: 0.35,
+      side: THREE.FrontSide
+    });
 
     const chromeMaterial = new THREE.MeshStandardMaterial({
-      color: 0xeeeeee,
-      metalness: 0.98,
+      color: 0xf1f5f9,
+      metalness: 0.96,
       roughness: 0.08,
-      envMap: envMapTexture,
-      envMapIntensity: 1.8,
-      side: THREE.DoubleSide
+      envMap: envTexture,
+      envMapIntensity: 1.7,
+      side: THREE.FrontSide
     });
 
-    const matteMaterial = new THREE.MeshStandardMaterial({
-      color: 0xef4444, // Rojo idéntico a las capas sólidas de Cura
-      metalness: 0.15,
-      roughness: 0.5,
-      side: THREE.DoubleSide
-    });
+    let activeMaterial = solidCadMaterial;
 
-    // ABS Slicer por defecto para ver las capas rojas como en Cura
-    let activeMaterial = matteMaterial;
-    let currentMesh = null;
-    let currentGeometry = null;
-
+    // Presets de cámara
     function setCameraIso() {
-      camera.position.set(160, -210, 140);
+      camera.position.set(155, -205, 135);
       camera.up.set(0, 0, 1);
-      controls.target.set(0, 0, -5);
+      controls.target.set(0, 0, -4);
       controls.update();
     }
-
-    function setCameraSideCurve() {
-      camera.position.set(0, -320, 2);
+    function setCameraShortArc() {
+      camera.position.set(0, -310, 4);
       camera.up.set(0, 0, 1);
       controls.target.set(0, 0, 0);
       controls.update();
     }
-
-    function setCameraRearCorner() {
-      camera.position.set(-70, -70, -120);
+    function setCameraInnerWall() {
+      camera.position.set(-65, -75, -110);
       camera.up.set(0, 0, -1);
-      controls.target.set(-45, -60, -8);
+      controls.target.set(-45, -60, -6);
       controls.update();
     }
-
     function setCameraTop() {
-      camera.position.set(0, 0, 360);
+      camera.position.set(0, 0, 340);
       camera.up.set(0, 1, 0);
       controls.target.set(0, 0, 0);
       controls.update();
     }
 
     setCameraIso();
+    document.getElementById('camIso').addEventListener('click', setCameraIso);
+    document.getElementById('camShortArc').addEventListener('click', setCameraShortArc);
+    document.getElementById('camInnerWall').addEventListener('click', setCameraInnerWall);
+    document.getElementById('camTop').addEventListener('click', setCameraTop);
 
-    camIso.addEventListener('click', setCameraIso);
-    camSideCurve.addEventListener('click', setCameraSideCurve);
-    camRearCorner.addEventListener('click', setCameraRearCorner);
-    camTop.addEventListener('click', setCameraTop);
+    // Selector de material
+    const matSolidBtn = document.getElementById('matSolid');
+    const matChromeBtn = document.getElementById('matChrome');
+    const matWireBtn = document.getElementById('matWire');
 
-    matChrome.addEventListener('click', () => {
+    function updateMaterialButtons(mode) {
+      const activeCls = 'px-2.5 py-1 rounded-lg bg-teal-500/20 text-teal-300 font-semibold border border-teal-500/40 transition';
+      const inactiveCls = 'px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition';
+      matSolidBtn.className = mode === 'solid' ? activeCls : inactiveCls;
+      matChromeBtn.className = mode === 'chrome' ? activeCls : inactiveCls;
+      matWireBtn.className = mode === 'wire' ? activeCls : inactiveCls;
+    }
+
+    matSolidBtn.addEventListener('click', () => {
+      activeMaterial = solidCadMaterial;
+      activeMaterial.wireframe = false;
+      if (bezelMesh) bezelMesh.material = activeMaterial;
+      updateMaterialButtons('solid');
+      applySlicerClipping();
+    });
+
+    matChromeBtn.addEventListener('click', () => {
       activeMaterial = chromeMaterial;
       activeMaterial.wireframe = false;
-      updateClippingPlanes();
-      if (currentMesh) currentMesh.material = activeMaterial;
-      matChrome.className = "px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 font-medium border border-teal-500/40 transition";
-      matMatte.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition";
-      matWire.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition";
+      if (bezelMesh) bezelMesh.material = activeMaterial;
+      updateMaterialButtons('chrome');
+      applySlicerClipping();
     });
 
-    matMatte.addEventListener('click', () => {
-      activeMaterial = matteMaterial;
-      activeMaterial.wireframe = false;
-      updateClippingPlanes();
-      if (currentMesh) currentMesh.material = activeMaterial;
-      matMatte.className = "px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 font-medium border border-teal-500/40 transition";
-      matChrome.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition";
-      matWire.className = "px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition";
-    });
-
-    matWire.addEventListener('click', () => {
+    matWireBtn.addEventListener('click', () => {
       activeMaterial.wireframe = !activeMaterial.wireframe;
-      if (currentMesh) currentMesh.material = activeMaterial;
-      matWire.className = activeMaterial.wireframe 
-        ? "px-2.5 py-1 rounded-md bg-teal-500/20 text-teal-300 font-medium border border-teal-500/40 transition" 
-        : "px-2.5 py-1 rounded-md text-slate-400 hover:text-white transition";
+      if (bezelMesh) bezelMesh.material = activeMaterial;
+      updateMaterialButtons(activeMaterial.wireframe ? 'wire' : (activeMaterial === chromeMaterial ? 'chrome' : 'solid'));
     });
 
+    // =========================================================================
+    // 5. MOTOR DE GENERACIÓN GEOMÉTRICA 100% ESTANCA (MANIFOLD CLOSED SWEEP)
+    // =========================================================================
     /**
-     * Traza el perímetro base 2D en sentido horario con normales hacia afuera (nx, ny).
+     * Genera el camino perimetral exterior cerrado (140 x 180 mm) en sentido antihorario (CCW)
+     * visto desde +Z, devolviendo coordenadas (x, y) y normal exterior unitaria (nx, ny).
      */
-    function getSpinePath(w, h, r, cornerSteps = 16, edgeSteps = 36) {
+    function buildOuterPerimeterSpine(w, h, cornerRadius, cornerSegs = 18, straightSegs = 40) {
       const hw = w / 2;
       const hh = h / 2;
-      const rad = Math.max(1.0, Math.min(r, hw - 2, hh - 2));
+      const r = Math.max(2.0, Math.min(cornerRadius, hw - 4, hh - 4));
       const spine = [];
 
-      // 1. Borde superior corto: de x = +(hw-rad) a -(hw-rad), y = hh
-      for (let i = 0; i < edgeSteps; i++) {
-        const t = i / edgeSteps;
-        const x = (hw - rad) - t * (2 * (hw - rad));
-        spine.push({ x: x, y: hh, nx: 0, ny: 1, isShortEdge: true });
+      // 1. Borde inferior corto: x de -(hw - r) a +(hw - r), y = -hh (normal: 0, -1)
+      for (let i = 0; i < straightSegs; i++) {
+        const t = i / straightSegs;
+        const x = (-hw + r) + t * (2 * (hw - r));
+        spine.push({ x, y: -hh, nx: 0, ny: -1 });
       }
 
-      // Esquina Superior Izquierda (x = -hw+rad, y = hh-rad), ángulo de PI/2 a PI
-      const cx1 = -hw + rad, cy1 = hh - rad;
-      for (let i = 0; i < cornerSteps; i++) {
-        const th = Math.PI / 2 + (i / cornerSteps) * (Math.PI / 2);
+      // 2. Esquina inferior derecha: centro (hw - r, -hh + r), ángulo -PI/2 a 0
+      for (let i = 0; i < cornerSegs; i++) {
+        const th = -Math.PI / 2 + (i / cornerSegs) * (Math.PI / 2);
         spine.push({
-          x: cx1 + rad * Math.cos(th),
-          y: cy1 + rad * Math.sin(th),
+          x: (hw - r) + r * Math.cos(th),
+          y: (-hh + r) + r * Math.sin(th),
           nx: Math.cos(th),
-          ny: Math.sin(th),
-          isShortEdge: false
+          ny: Math.sin(th)
         });
       }
 
-      // 2. Borde izquierdo largo: de y = +(hh-rad) a -(hh-rad), x = -hw
-      for (let i = 0; i < edgeSteps; i++) {
-        const t = i / edgeSteps;
-        const y = (hh - rad) - t * (2 * (hh - rad));
-        spine.push({ x: -hw, y: y, nx: -1, ny: 0, isShortEdge: false });
+      // 3. Borde derecho largo: y de -(hh - r) a +(hh - r), x = +hw (normal: +1, 0)
+      for (let i = 0; i < straightSegs; i++) {
+        const t = i / straightSegs;
+        const y = (-hh + r) + t * (2 * (hh - r));
+        spine.push({ x: hw, y, nx: 1, ny: 0 });
       }
 
-      // Esquina Inferior Izquierda, ángulo de PI a 3PI/2
-      const cx2 = -hw + rad, cy2 = -hh + rad;
-      for (let i = 0; i < cornerSteps; i++) {
-        const th = Math.PI + (i / cornerSteps) * (Math.PI / 2);
+      // 4. Esquina superior derecha: centro (hw - r, hh - r), ángulo 0 a +PI/2
+      for (let i = 0; i < cornerSegs; i++) {
+        const th = (i / cornerSegs) * (Math.PI / 2);
         spine.push({
-          x: cx2 + rad * Math.cos(th),
-          y: cy2 + rad * Math.sin(th),
+          x: (hw - r) + r * Math.cos(th),
+          y: (hh - r) + r * Math.sin(th),
           nx: Math.cos(th),
-          ny: Math.sin(th),
-          isShortEdge: false
+          ny: Math.sin(th)
         });
       }
 
-      // 3. Borde inferior corto: de x = -(hw-rad) a +(hw-rad), y = -hh
-      for (let i = 0; i < edgeSteps; i++) {
-        const t = i / edgeSteps;
-        const x = (-hw + rad) + t * (2 * (hw - rad));
-        spine.push({ x: x, y: -hh, nx: 0, ny: -1, isShortEdge: true });
+      // 5. Borde superior corto: x de +(hw - r) a -(hw - r), y = +hh (normal: 0, +1)
+      for (let i = 0; i < straightSegs; i++) {
+        const t = i / straightSegs;
+        const x = (hw - r) - t * (2 * (hw - r));
+        spine.push({ x, y: hh, nx: 0, ny: 1 });
       }
 
-      // Esquina Inferior Derecha, ángulo de 3PI/2 a 2PI
-      const cx3 = hw - rad, cy3 = -hh + rad;
-      for (let i = 0; i < cornerSteps; i++) {
-        const th = 1.5 * Math.PI + (i / cornerSteps) * (Math.PI / 2);
+      // 6. Esquina superior izquierda: centro (-hw + r, hh - r), ángulo +PI/2 a PI
+      for (let i = 0; i < cornerSegs; i++) {
+        const th = Math.PI / 2 + (i / cornerSegs) * (Math.PI / 2);
         spine.push({
-          x: cx3 + rad * Math.cos(th),
-          y: cy3 + rad * Math.sin(th),
+          x: (-hw + r) + r * Math.cos(th),
+          y: (hh - r) + r * Math.sin(th),
           nx: Math.cos(th),
-          ny: Math.sin(th),
-          isShortEdge: false
+          ny: Math.sin(th)
         });
       }
 
-      // 4. Borde derecho largo: de y = -(hh-rad) a +(hh-rad), x = hw
-      for (let i = 0; i < edgeSteps; i++) {
-        const t = i / edgeSteps;
-        const y = (-hh + rad) + t * (2 * (hh - rad));
-        spine.push({ x: hw, y: y, nx: 1, ny: 0, isShortEdge: false });
+      // 7. Borde izquierdo largo: y de +(hh - r) a -(hh - r), x = -hw (normal: -1, 0)
+      for (let i = 0; i < straightSegs; i++) {
+        const t = i / straightSegs;
+        const y = (hh - r) - t * (2 * (hh - r));
+        spine.push({ x: -hw, y, nx: -1, ny: 0 });
       }
 
-      // Esquina Superior Derecha, ángulo de 0 a PI/2
-      const cx4 = hw - rad, cy4 = hh - rad;
-      for (let i = 0; i < cornerSteps; i++) {
-        const th = (i / cornerSteps) * (Math.PI / 2);
+      // 8. Esquina inferior izquierda: centro (-hw + r, -hh + r), ángulo PI a 3*PI/2
+      for (let i = 0; i < cornerSegs; i++) {
+        const th = Math.PI + (i / cornerSegs) * (Math.PI / 2);
         spine.push({
-          x: cx4 + rad * Math.cos(th),
-          y: cy4 + rad * Math.sin(th),
+          x: (-hw + r) + r * Math.cos(th),
+          y: (-hh + r) + r * Math.sin(th),
           nx: Math.cos(th),
-          ny: Math.sin(th),
-          isShortEdge: false
+          ny: Math.sin(th)
         });
       }
 
@@ -623,367 +831,405 @@
     }
 
     /**
-     * Construye un polígono 2D CERRADO MONOLÍTICO donde TODO EL BLOQUE SUPERIOR
-     * describe una curva continua desde el interior (u = safeLip) hacia el exterior (u = 0)
-     * manteniendo constante el grosor sólido base (tBase >= 1.0 mm).
+     * Construye el polígono transversal 2D CERRADO en coordenadas locales (u, v):
+     * - u: desplazamiento radial hacia el INTERIOR del bisel (u = 0 en borde exterior, u > 0 hacia el hueco).
+     * - v: elevación vertical local (v = 0 en el plano base exterior, v < 0 hacia abajo en la falda).
+     *
+     * Garantiza:
+     * 1) Bloque superior abombado en arco transversal manteniendo un grosor uniforme constante (baseThick).
+     * 2) Sin recrecidos ni redondeos de arista exterior (canto exterior limpio).
+     * 3) Filete tangencial suave en la cara visible interior que conecta con la falda inclinada (draft angle).
+     * 4) Unión estructural posterior monolítica sin adelgazamientos ni auto-intersecciones.
      */
-    function buildSolidClosedProfile(lipWidth, wallHeight, baseThickness, wallThickness, filletR, topCurveDrop, draftAngleDeg) {
-      const profile = [];
-      const draftRad = (draftAngleDeg * Math.PI) / 180;
+    function buildClosedCrossSection(params) {
+      const tBase = Math.max(1.0, params.baseThick);
+      const tWall = Math.max(1.0, params.wallThick);
+      const draftRad = (params.draft * Math.PI) / 180;
+      const wallH = Math.max(3.0, params.wallH);
 
-      // Grosor sólido base permitido desde 1.0 mm
-      const tBase = Math.max(1.0, baseThickness);
-      const tWall = Math.max(1.2, wallThickness);
-      const safeLip = Math.max(lipWidth, tWall + 2.5);
-      const curveDrop = Math.max(0.0, topCurveDrop);
+      // Asegurar que el ancho de pestaña siempre aloja holgadamente el grosor de pared y el filete
+      const lipW = Math.max(params.lipWidth, tWall + 1.5);
+      const maxFillet = Math.min(lipW - 1.0, wallH * 0.55);
+      const filletR = Math.max(0.4, Math.min(params.fillet, maxFillet));
+      const crown = Math.max(0.0, params.crownArch);
 
-      // Radio de acuerdo en el codo entre la pestaña superior y la falda interior
-      const safeFillet = Math.min(filletR, safeLip * 0.55, (wallHeight - 1.5) * 0.55);
-      const filletStartU = safeLip - safeFillet;
+      // Punto de inicio del filete en la cara superior del cerco
+      const uFilletStart = lipW - filletR;
 
-      // Función de elevación vertical de la cara superior de la pestaña:
-      // En el interior (u = safeLip) es v = 0, y cae suavemente en arco parabólico hacia el exterior (u = 0) hasta v = -curveDrop
-      function getTopSurfaceV(u) {
-        const normFromInner = Math.max(0, Math.min(1, (safeLip - u) / safeLip));
-        return -curveDrop * Math.pow(normFromInner, 1.85);
+      // Función de abombado transversal del bloque superior:
+      // En u = 0 (borde exterior), v = 0.
+      // En u = uFilletStart (inicio filete interior), v = crown (elevación suave hacia el interior, o arco).
+      // Usamos un perfil parabólico/circular suave donde la tangente en uFilletStart es horizontal (dv/du = 0)
+      // para empalmar con tangencia G1 perfecta con el filete de radio filletR.
+      function topCrownV(u) {
+        if (crown <= 0.001 || uFilletStart <= 0.001) return 0;
+        const s = Math.max(0, Math.min(1, u / uFilletStart));
+        // Parábola con vértice en s = 1 (dv/ds = 0 en s=1, v(0)=0, v(1)=crown)
+        return crown * (1 - (1 - s) * (1 - s));
       }
 
-      // 1. CARA SUPERIOR CURVA DE LA PESTAÑA (Desde el borde exterior u = 0 hasta el inicio del filete interior u = filletStartU)
-      const topCurveSteps = 16;
-      for (let i = 0; i <= topCurveSteps; i++) {
-        const t = i / topCurveSteps;
-        const u = t * filletStartU;
-        const v = getTopSurfaceV(u);
-        profile.push({ u: u, v: v });
+      // Derivada dv/du de la curva superior para calcular el vector normal y mantener grosor constante tBase
+      function topCrownSlope(u) {
+        if (crown <= 0.001 || uFilletStart <= 0.001) return 0;
+        const s = Math.max(0, Math.min(1, u / uFilletStart));
+        return (2 * crown * (1 - s)) / uFilletStart;
       }
 
-      // 2. FILETE DE TRANSICIÓN EN EL CODO HACIA LA FALDA INTERIOR
-      const vAtFilletStart = getTopSurfaceV(filletStartU);
-      const filletEndV = -safeFillet;
-      const filletSteps = 7;
+      const pts = [];
+      const topSteps = 10;
+      const filletSteps = 8;
+
+      // -----------------------------------------------------------------------
+      // RECORRIDO EN SENTIDO ANTIHORARIO (CCW) EN EL PLANO (u, v)
+      // -----------------------------------------------------------------------
+
+      // A. Canto exterior vertical limpio (u = 0): desde el vértice inferior exterior hasta el superior exterior
+      // Calculamos primero la curva superior y su curva paralela inferior (offset exacto tBase)
+      const topCurve = [];
+      const botCurve = [];
+
+      for (let i = 0; i <= topSteps; i++) {
+        const u = (i / topSteps) * uFilletStart;
+        const v = topCrownV(u);
+        const slope = topCrownSlope(u);
+        // Normal unitaria hacia abajo en el plano (u, v): (slope, -1) / sqrt(1 + slope^2)
+        const len = Math.hypot(slope, 1);
+        const nu = slope / len;
+        const nv = -1 / len;
+
+        topCurve.push({ u, v });
+        botCurve.push({
+          u: Math.max(0, u + nu * tBase),
+          v: v + nv * tBase
+        });
+      }
+
+      // 1. Vértice inferior exterior (u = 0, v = -tBase)
+      pts.push({ u: 0, v: -tBase });
+
+      // 2. Cara superior del bloque arqueado: de u = 0 hasta u = uFilletStart
+      for (let i = 0; i < topCurve.length; i++) {
+        pts.push(topCurve[i]);
+      }
+
+      // 3. Filete tangencial en la unión entre el bloque superior y la pared interior
+      // El centro del círculo del filete está en (uFilletStart, crown - filletR).
+      // Empalma en ángulo PI/2 (arriba, tangente horizontal) y gira hasta el ángulo de la pared inclinada (-draftRad).
+      const vCrownEnd = topCrownV(uFilletStart);
+      const fcU = uFilletStart;
+      const fcV = vCrownEnd - filletR;
+      const startAngle = Math.PI / 2;
+      const endAngle = -draftRad; // tangente paralela a la pendiente de la falda
+
       for (let i = 1; i <= filletSteps; i++) {
-        const t = i / filletSteps;
-        const a = t * (Math.PI / 2);
-        const u = filletStartU + safeFillet * Math.sin(a);
-        const v = vAtFilletStart + (filletEndV - vAtFilletStart) * (1 - Math.cos(a));
-        profile.push({ u: u, v: v });
+        const a = startAngle + (i / filletSteps) * (endAngle - startAngle);
+        pts.push({
+          u: fcU + filletR * Math.cos(a),
+          v: fcV + filletR * Math.sin(a)
+        });
       }
 
-      // 3. PARED INTERIOR DESCENDENTE CON ÁNGULO DE DESMOLDEO (Draft hacia el interior)
-      const wallStraightDepth = Math.max(2.0, wallHeight - safeFillet);
-      const frontBottomU = safeLip + wallStraightDepth * Math.tan(draftRad);
-      const bottomV = -wallHeight;
-      profile.push({ u: frontBottomU, v: bottomV });
+      // Punto final del filete (inicio del tramo recto inclinado de la pared interior)
+      const pFilletEnd = pts[pts.length - 1];
 
-      // 4. BASE PLANA INFERIOR DE LA FALDA (espesor sólido tWall)
-      const backBottomU = frontBottomU + tWall;
-      profile.push({ u: backBottomU, v: bottomV });
+      // 4. Pared interior descendente con ángulo de desmoldeo (draft hacia el interior)
+      const vBottom = -wallH;
+      const dyWall = Math.max(0.5, pFilletEnd.v - vBottom);
+      const uFrontBottom = pFilletEnd.u + dyWall * Math.tan(draftRad);
+      pts.push({ u: uFrontBottom, v: vBottom });
 
-      // 5. CARA TRASERA ASCENDENTE DE LA FALDA HASTA EL CODO INFERIOR
-      const backTopU = safeLip + tWall;
-      const innerUnderV = getTopSurfaceV(safeLip) - tBase; // = -tBase
-      profile.push({ u: backTopU, v: innerUnderV });
+      // 5. Base inferior plana de la pared interior (espesor sólido tWall)
+      const uBackBottom = uFrontBottom + tWall;
+      pts.push({ u: uBackBottom, v: vBottom });
 
-      // 6. UNIÓN INTERNA SÓLIDA EN EL CODO INFERIOR (u = safeLip)
-      profile.push({ u: safeLip, v: innerUnderV });
+      // 6. Cara posterior ascendente de la pared interior (paralela a la cara frontal con espesor constante tWall)
+      // Buscamos la altura vBackJoin donde la cara trasera de la falda intersecta con la cara inferior del cerco superior
+      const lastBot = botCurve[botCurve.length - 1];
+      const vBackJoin = lastBot.v;
+      const dyBack = Math.max(0.2, vBackJoin - vBottom);
+      const uBackTop = uBackBottom - dyBack * Math.tan(draftRad);
 
-      // 7. CARA INFERIOR PARALELA DEL BLOQUE SUPERIOR (De u = safeLip de vuelta hasta u = 0 manteniendo el grosor constante tBase)
-      const bottomCurveSteps = 16;
-      for (let i = 1; i <= bottomCurveSteps; i++) {
-        const t = i / bottomCurveSteps;
-        const u = safeLip * (1 - t);
-        const v = getTopSurfaceV(u) - tBase;
-        profile.push({ u: u, v: v });
+      // Garantizamos que uBackTop siempre quede a la derecha de lastBot.u para evitar autointersección
+      const safeUBackTop = Math.max(lastBot.u + 0.2, uBackTop);
+      pts.push({ u: safeUBackTop, v: vBackJoin });
+
+      // 7. Cara inferior paralela del bloque superior: de regreso desde el codo posterior hacia u = 0
+      for (let i = botCurve.length - 1; i >= 1; i--) {
+        pts.push(botCurve[i]);
       }
 
-      return {
-        points: profile,
-        safeFillet: safeFillet,
-        curveDrop: curveDrop
-      };
+      return pts;
     }
 
     /**
-     * Motor de Generación CAD por barrido toroidal cerrado.
+     * Genera la geometría 3D completa mediante barrido toroidal cerrado y verifica su integridad manifold.
      */
-    function generateBezelGeometry(shortCurveDeg, topCurveDrop, filletR, draftAngleDeg, wallHeight, lipWidth, baseThickness, wallThickness, cornerRadius) {
+    function generateManifoldBezel(params) {
       const hw = FRAME_WIDTH / 2;
-      const radCurv = (shortCurveDeg * Math.PI) / 180;
-      const R_curve = shortCurveDeg > 0.05 ? (FRAME_WIDTH / radCurv) : Infinity;
-      const maxSagitta = shortCurveDeg > 0.05 ? R_curve * (1 - Math.cos(hw / R_curve)) : 0;
+      const curveDeg = params.shortCurve;
+      const curveRad = (curveDeg * Math.PI) / 180;
+      const R_curve = curveDeg > 0.05 ? (FRAME_WIDTH / curveRad) : Infinity;
+      const maxSagitta = curveDeg > 0.05 ? R_curve * (1 - Math.cos(hw / R_curve)) : 0;
 
-      // Generar trayectoria perimetral
-      const spine = getSpinePath(FRAME_WIDTH, FRAME_HEIGHT, cornerRadius, 14, 32);
-      const numSpine = spine.length;
-
-      // Generar perfil 2D cerrado con pestaña superior curvada de grosor constante
-      const profileData = buildSolidClosedProfile(lipWidth, wallHeight, baseThickness, wallThickness, filletR, topCurveDrop, draftAngleDeg);
-      const profile = profileData.points;
-      const numProfile = profile.length;
-
-      // Curvatura continua de esquina a esquina en borde corto
-      function getZElevation(x, y) {
-        if (shortCurveDeg <= 0.05) return 0;
-        const clampedX = Math.max(-hw, Math.min(hw, x));
-        const th = clampedX / R_curve;
-        const zLift = R_curve * (Math.cos(th) - Math.cos(hw / R_curve));
-        return Math.max(0, zLift);
+      // Elevación continua en Z a lo largo de todo el ancho corto X in [-70, +70]
+      function evalZElevation(x) {
+        if (curveDeg <= 0.05) return 0;
+        const cx = Math.max(-hw, Math.min(hw, x));
+        const th = cx / R_curve;
+        return Math.max(0, R_curve * (Math.cos(th) - Math.cos(hw / R_curve)));
       }
 
-      // Matriz de vértices 3D
-      const grid = [];
+      const spine = buildOuterPerimeterSpine(FRAME_WIDTH, FRAME_HEIGHT, params.radius, 16, 36);
+      const profile = buildClosedCrossSection(params);
 
-      for (let i = 0; i < numSpine; i++) {
+      const nSpine = spine.length;
+      const nProf = profile.length;
+
+      // Crear anillo de vértices compartidos (nSpine x nProf) para topología 100% indexada y estanca
+      const positions = new Float32Array(nSpine * nProf * 3);
+      let ptr = 0;
+
+      for (let i = 0; i < nSpine; i++) {
         const sp = spine[i];
+        // Vector hacia el interior del marco = -normal exterior
         const inX = -sp.nx;
         const inY = -sp.ny;
 
-        const ring = [];
-        for (let j = 0; j < numProfile; j++) {
+        for (let j = 0; j < nProf; j++) {
           const pt = profile[j];
           const px = sp.x + inX * pt.u;
           const py = sp.y + inY * pt.u;
-          const pz = pt.v + getZElevation(px, py);
+          const pz = pt.v + evalZElevation(px);
 
-          ring.push(new THREE.Vector3(px, py, pz));
+          positions[ptr++] = px;
+          positions[ptr++] = py;
+          positions[ptr++] = pz;
         }
-        grid.push(ring);
       }
 
-      // Enmallado triangular cerrado (Watertight)
-      const vertices = [];
+      // Construir índices de triángulos con orientación consistente hacia el exterior
       const indices = [];
+      for (let i = 0; i < nSpine; i++) {
+        const nextI = (i + 1) % nSpine;
+        for (let j = 0; j < nProf; j++) {
+          const nextJ = (j + 1) % nProf;
 
-      function addTriangle(pA, pB, pC) {
-        const base = vertices.length / 3;
-        vertices.push(pA.x, pA.y, pA.z);
-        vertices.push(pB.x, pB.y, pB.z);
-        vertices.push(pC.x, pC.y, pC.z);
-        indices.push(base, base + 1, base + 2);
-      }
+          const a = i * nProf + j;
+          const b = nextI * nProf + j;
+          const c = nextI * nProf + nextJ;
+          const d = i * nProf + nextJ;
 
-      for (let i = 0; i < numSpine; i++) {
-        const nextI = (i + 1) % numSpine;
-        for (let j = 0; j < numProfile; j++) {
-          const nextJ = (j + 1) % numProfile;
-
-          const p00 = grid[i][j];
-          const p10 = grid[nextI][j];
-          const p11 = grid[nextI][nextJ];
-          const p01 = grid[i][nextJ];
-
-          addTriangle(p00, p10, p11);
-          addTriangle(p00, p11, p01);
+          // Triángulos orientados hacia afuera (CCW)
+          indices.push(a, b, c);
+          indices.push(a, c, d);
         }
       }
 
       const geom = new THREE.BufferGeometry();
-      geom.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geom.setIndex(indices);
       geom.computeVertexNormals();
 
-      const draftRad = (draftAngleDeg * Math.PI) / 180;
+      // Calcular métricas de ingeniería (Volumen cerrado mediante suma de tetraedros con signo y verificación manifold)
+      const metrics = verifyManifoldAndVolume(positions, indices);
+
       return {
         geometry: geom,
         sagitta: maxSagitta,
-        draftOffset: wallHeight * Math.tan(draftRad),
-        fillet: profileData.safeFillet,
-        curveDrop: profileData.curveDrop
+        volumeCm3: metrics.volumeMm3 / 1000.0,
+        triangles: indices.length / 3,
+        isWatertight: metrics.openEdges === 0
       };
     }
 
-    function refreshModel() {
-      const shortCurve = parseFloat(slShortCurve.value);
-      const topCurve = parseFloat(slTopCurve.value);
-      const fillet = parseFloat(slFillet.value);
-      const draft = parseFloat(slDraft.value);
-      const wallH = parseFloat(slWallH.value);
-      const lip = parseFloat(slLip.value);
-      const thickness = parseFloat(slThickness.value);
-      const wallThick = parseFloat(slWallThick.value);
-      const radius = parseFloat(slRadius.value);
+    /**
+     * Verificador topológico en tiempo real:
+     * Comprueba que cada arista dirigida (u->v) tenga exactamente su inversa (v->u)
+     * y calcula el volumen exacto encerrado por el sólido.
+     */
+    function verifyManifoldAndVolume(positions, indices) {
+      const edgeMap = new Map();
+      let signedVolume6 = 0;
 
-      valShortCurve.textContent = `${shortCurve.toFixed(1)}°`;
-      valTopCurve.textContent = `${topCurve.toFixed(1)} mm`;
-      valFillet.textContent = `${fillet.toFixed(2)} mm`;
-      valDraft.textContent = `${draft.toFixed(1)}°`;
-      valWallH.textContent = `${wallH.toFixed(1)} mm`;
-      valLip.textContent = `${lip.toFixed(1)} mm`;
-      valThickness.textContent = `${thickness.toFixed(1)} mm`;
-      valWallThick.textContent = `${wallThick.toFixed(1)} mm`;
-      valRadius.textContent = `${radius.toFixed(0)} mm`;
-
-      if (currentMesh) {
-        scene.remove(currentMesh);
-        if (currentGeometry) currentGeometry.dispose();
-      }
-
-      const result = generateBezelGeometry(shortCurve, topCurve, fillet, draft, wallH, lip, thickness, wallThick, radius);
-      currentGeometry = result.geometry;
-
-      currentMesh = new THREE.Mesh(currentGeometry, activeMaterial);
-      scene.add(currentMesh);
-
-      statSagitta.textContent = `h = ${result.sagitta.toFixed(2)} mm`;
-      statTopCurve.textContent = `Δv = ${result.curveDrop.toFixed(1)} mm (Grosor ${thickness.toFixed(1)} mm)`;
-      statDraft.textContent = `${draft.toFixed(1)}° (Δ = ${result.draftOffset.toFixed(2)} mm)`;
-      statFillet.textContent = `R = ${result.fillet.toFixed(1)} mm`;
-
-      updateClippingPlanes();
-    }
-
-    [slShortCurve, slTopCurve, slFillet, slDraft, slWallH, slLip, slThickness, slWallThick, slRadius].forEach(slider => {
-      slider.addEventListener('input', refreshModel);
-    });
-
-    // Exportador STL Binario estanco con verificación de normales para Cura / Bambu
-    function exportBinarySTL(geometry, filename = 'bisel_solido_140x180.stl') {
-      const geom = geometry.index ? geometry.toNonIndexed() : geometry;
-      const pos = geom.attributes.position;
-      const triangles = pos.count / 3;
-
-      const bufferSize = 84 + (50 * triangles);
-      const arrayBuffer = new ArrayBuffer(bufferSize);
-      const dataView = new DataView(arrayBuffer);
-
-      const headerText = "AutoBezel CAD - Constant Thickness Curved Top Flange Solid";
-      for (let i = 0; i < 80; i++) {
-        dataView.setUint8(i, i < headerText.length ? headerText.charCodeAt(i) : 32);
-      }
-      dataView.setUint32(80, triangles, true);
-
-      let offset = 84;
       const vA = new THREE.Vector3();
       const vB = new THREE.Vector3();
       const vC = new THREE.Vector3();
-      const cb = new THREE.Vector3();
-      const ab = new THREE.Vector3();
-      const normal = new THREE.Vector3();
+      const cross = new THREE.Vector3();
 
-      for (let i = 0; i < pos.count; i += 3) {
-        vA.fromBufferAttribute(pos, i);
-        vB.fromBufferAttribute(pos, i + 1);
-        vC.fromBufferAttribute(pos, i + 2);
+      for (let i = 0; i < indices.length; i += 3) {
+        const i0 = indices[i];
+        const i1 = indices[i + 1];
+        const i2 = indices[i + 2];
 
-        cb.subVectors(vC, vB);
-        ab.subVectors(vA, vB);
-        normal.crossVectors(cb, ab).normalize();
+        // Registrar las 3 aristas dirigidas
+        const edges = [[i0, i1], [i1, i2], [i2, i0]];
+        for (let e = 0; e < 3; e++) {
+          const u = edges[e][0];
+          const v = edges[e][1];
+          const key = u < v ? `${u}_${v}` : `${v}_${u}`;
+          const dir = u < v ? 1 : -1;
+          edgeMap.set(key, (edgeMap.get(key) || 0) + dir);
+        }
 
-        dataView.setFloat32(offset, normal.x, true); offset += 4;
-        dataView.setFloat32(offset, normal.y, true); offset += 4;
-        dataView.setFloat32(offset, normal.z, true); offset += 4;
-
-        dataView.setFloat32(offset, vA.x, true); offset += 4;
-        dataView.setFloat32(offset, vA.y, true); offset += 4;
-        dataView.setFloat32(offset, vA.z, true); offset += 4;
-
-        dataView.setFloat32(offset, vB.x, true); offset += 4;
-        dataView.setFloat32(offset, vB.y, true); offset += 4;
-        dataView.setFloat32(offset, vB.z, true); offset += 4;
-
-        dataView.setFloat32(offset, vC.x, true); offset += 4;
-        dataView.setFloat32(offset, vC.y, true); offset += 4;
-        dataView.setFloat32(offset, vC.z, true); offset += 4;
-
-        dataView.setUint16(offset, 0, true); offset += 2;
+        // Volumen con signo del tetraedro (0, vA, vB, vC)
+        vA.fromArray(positions, i0 * 3);
+        vB.fromArray(positions, i1 * 3);
+        vC.fromArray(positions, i2 * 3);
+        cross.crossVectors(vB, vC);
+        signedVolume6 += vA.dot(cross);
       }
 
-      const blob = new Blob([arrayBuffer], { type: 'application/octet-stream' });
-      triggerDownload(blob, filename);
-    }
-
-    function exportOBJ(geometry, filename = 'bisel_solido_140x180.obj') {
-      const geom = geometry.index ? geometry.toNonIndexed() : geometry;
-      const pos = geom.attributes.position;
-      let objText = `# Bisel Automotriz 140x180mm Solido Watertight\no Bisel_Solido\n`;
-
-      for (let i = 0; i < pos.count; i++) {
-        objText += `v ${pos.getX(i).toFixed(4)} ${pos.getY(i).toFixed(4)} ${pos.getZ(i).toFixed(4)}\n`;
-      }
-      for (let i = 1; i <= pos.count; i += 3) {
-        objText += `f ${i} ${i + 1} ${i + 2}\n`;
+      let openEdges = 0;
+      for (const count of edgeMap.values()) {
+        if (count !== 0) openEdges++;
       }
 
-      const blob = new Blob([objText], { type: 'text/plain;charset=utf-8' });
-      triggerDownload(blob, filename);
+      return {
+        openEdges,
+        volumeMm3: Math.abs(signedVolume6) / 6.0
+      };
     }
 
-    function exportTechnicalSVG(filename = 'plano_tecnico_bisel_140x180.svg') {
-      const shortCurve = parseFloat(slShortCurve.value);
-      const topCurve = parseFloat(slTopCurve.value);
-      const draft = parseFloat(slDraft.value);
-      const wallH = parseFloat(slWallH.value);
-      const lip = parseFloat(slLip.value);
-      const thickness = parseFloat(slThickness.value);
-      const rOut = parseFloat(slRadius.value);
-      const rIn = Math.max(1, rOut - lip);
+    // =========================================================================
+    // 6. VISTA POR CAPAS (SLICER 3D LAYER PREVIEW CON RELLENO DE SECCIÓN)
+    // =========================================================================
+    let bezelMesh = null;
+    let bezelGeometry = null;
+    let capMesh = null;
+    let isSlicerActive = false;
 
-      const W = FRAME_WIDTH;
-      const H = FRAME_HEIGHT;
-      const radCurv = (shortCurve * Math.PI) / 180;
-      const hw = W / 2;
-      const R_curve = shortCurve > 0.05 ? (W / radCurv) : 0;
-      const sagitta = shortCurve > 0.05 ? R_curve * (1 - Math.cos(hw / R_curve)) : 0;
+    const slicerClipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
 
-      const svgData = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" style="background:#ffffff; font-family:sans-serif;">
-  <style>
-    .title { font-size: 5px; font-weight: bold; fill: #0f172a; }
-    .subtitle { font-size: 2.8px; fill: #64748b; }
-    .dim { font-size: 2.8px; fill: #0284c7; font-family: monospace; }
-    .profile-solid { fill: #1e293b; fill-rule: evenodd; stroke: #0f172a; stroke-width: 0.35; }
-  </style>
+    // Material para el plano visual de corte de capa
+    const capVisualMaterial = new THREE.MeshBasicMaterial({
+      color: 0xfacc15, // Amarillo vibrante tipo Cura infill/top skin
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.85
+    });
 
-  <text x="15" y="16" class="title">PLANO TÉCNICO: BISEL SÓLIDO CON PESTAÑA CURVA DE GROSOR CONSTANTE</text>
-  <text x="15" y="21" class="subtitle">Dimensiones: 140.0 × 180.0 mm | Grosor base constante: ${thickness.toFixed(1)} mm | Curva pestaña: ${topCurve.toFixed(1)} mm | Draft: ${draft}°</text>
-
-  <g transform="translate(35, 30)">
-    <text x="0" y="-4" style="font-size:3.5px; font-weight:bold; fill:#334155;">1. VISTA EN PLANTA</text>
-    
-    <path class="profile-solid" d="
-      M ${rOut},0 
-      H ${W - rOut} 
-      A ${rOut},${rOut} 0 0 1 ${W},${rOut} 
-      V ${H - rOut} 
-      A ${rOut},${rOut} 0 0 1 ${W - rOut},${H} 
-      H ${rOut} 
-      A ${rOut},${rOut} 0 0 1 0,${H - rOut} 
-      V ${rOut} 
-      A ${rOut},${rOut} 0 0 1 ${rOut},0 
-      Z 
-
-      M ${lip + rIn},${lip} 
-      A ${rIn},${rIn} 0 0 0 ${lip},${lip + rIn} 
-      V ${H - lip - rIn} 
-      A ${rIn},${rIn} 0 0 0 ${lip + rIn},${H - lip} 
-      H ${W - lip - rIn} 
-      A ${rIn},${rIn} 0 0 0 ${W - lip},${H - lip - rIn} 
-      V ${lip + rIn} 
-      A ${rIn},${rIn} 0 0 0 ${W - lip - rIn},${lip} 
-      H ${lip + rIn} 
-      Z
-    " />
-
-    <line x1="0" y1="-3" x2="${W}" y2="-3" stroke="#0284c7" stroke-width="0.3" />
-    <text x="${W / 2 - 8}" y="-4.5" class="dim">140.0 mm</text>
-
-    <line x1="${W + 3}" y1="0" x2="${W + 3}" y2="${H}" stroke="#0284c7" stroke-width="0.3" />
-    <text x="${W + 5}" y="${H / 2}" class="dim" transform="rotate(90, ${W + 5}, ${H / 2})">180.0 mm</text>
-  </g>
-
-  <g transform="translate(35, 230)">
-    <text x="0" y="-8" style="font-size:3.5px; font-weight:bold; fill:#334155;">2. SECCIÓN SÓLIDA CON ARCO COMPLETO EN BORDE CORTO (140 mm)</text>
-    <path d="M 0,0 Q ${W/2},-${sagitta * 1.5} ${W},0 L ${W},${wallH} Q ${W/2},${wallH - sagitta * 1.5} 0,${wallH} Z" 
-          fill="#f1f5f9" stroke="#0f172a" stroke-width="0.4" />
-    <text x="${W / 2 - 20}" y="-2" class="dim">Arco de luz completa: Flecha Δz = ${sagitta.toFixed(2)} mm</text>
-    <text x="${W + 4}" y="${wallH / 2}" class="dim">H = ${wallH} mm</text>
-  </g>
-</svg>`;
-
-      const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
-      triggerDownload(blob, filename);
+    function createSlicerCapGrid() {
+      // Plano auxiliar a la altura Z seleccionada para visualizar el corte limpio
+      const geo = new THREE.PlaneGeometry(160, 200);
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x10b981,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      const border = new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.5 })
+      );
+      mesh.add(border);
+      mesh.visible = false;
+      scene.add(mesh);
+      return mesh;
     }
 
+    const slicerPlaneHelper = createSlicerCapGrid();
+
+    function applySlicerClipping() {
+      if (!bezelMesh) return;
+      if (isSlicerActive) {
+        const zVal = parseFloat(slSlicerZ.value);
+        slicerClipPlane.constant = zVal;
+        activeMaterial.clippingPlanes = [slicerClipPlane];
+        activeMaterial.side = THREE.DoubleSide;
+        slicerPlaneHelper.visible = chkShowCap.checked;
+        slicerPlaneHelper.position.z = zVal;
+
+        // Actualizar número de capa (altura de capa 0.20 mm)
+        const minZ = -(currentParams.wallH + 2);
+        const maxZ = 6;
+        const totalLayers = Math.max(1, Math.round((maxZ - minZ) / 0.2));
+        const currLayer = Math.max(1, Math.min(totalLayers, Math.round((zVal - minZ) / 0.2)));
+        lblLayerNum.textContent = `Capa: ${currLayer} / ${totalLayers}`;
+        lblLayerZ.textContent = `Z = ${zVal.toFixed(2)} mm`;
+      } else {
+        activeMaterial.clippingPlanes = null;
+        activeMaterial.side = THREE.FrontSide;
+        slicerPlaneHelper.visible = false;
+      }
+      activeMaterial.needsUpdate = true;
+    }
+
+    btnSlicerMode.addEventListener('click', () => {
+      isSlicerActive = !isSlicerActive;
+      if (isSlicerActive) {
+        slicerPanel.classList.remove('hidden');
+        slSlicerZ.min = -(currentParams.wallH + 2).toFixed(1);
+        slSlicerZ.max = 6.0;
+        slSlicerZ.value = -1.5;
+        btnSlicerMode.classList.add('bg-emerald-500', 'text-slate-950');
+        btnSlicerMode.classList.remove('bg-slate-900/90', 'text-emerald-300');
+      } else {
+        slicerPanel.classList.add('hidden');
+        btnSlicerMode.classList.remove('bg-emerald-500', 'text-slate-950');
+        btnSlicerMode.classList.add('bg-slate-900/90', 'text-emerald-300');
+      }
+      applySlicerClipping();
+    });
+
+    btnCloseSlicer.addEventListener('click', () => {
+      isSlicerActive = false;
+      slicerPanel.classList.add('hidden');
+      btnSlicerMode.classList.remove('bg-emerald-500', 'text-slate-950');
+      btnSlicerMode.classList.add('bg-slate-900/90', 'text-emerald-300');
+      applySlicerClipping();
+    });
+
+    slSlicerZ.addEventListener('input', applySlicerClipping);
+    chkShowCap.addEventListener('change', applySlicerClipping);
+
+    // =========================================================================
+    // 7. ACTUALIZACIÓN DEL MODELO Y EVENTOS DE SLIDERS
+    // =========================================================================
+    function rebuildSceneModel() {
+      if (bezelMesh) {
+        scene.remove(bezelMesh);
+        if (bezelGeometry) bezelGeometry.dispose();
+      }
+
+      const result = generateManifoldBezel(currentParams);
+      bezelGeometry = result.geometry;
+      bezelMesh = new THREE.Mesh(bezelGeometry, activeMaterial);
+      scene.add(bezelMesh);
+
+      // Actualizar telemetría
+      document.getElementById('statSagitta').textContent = `${result.sagitta.toFixed(2)} mm`;
+      document.getElementById('statVolume').textContent = `${result.volumeCm3.toFixed(2)} cm³`;
+      document.getElementById('statTris').textContent = result.triangles.toLocaleString('es-ES');
+
+      const badge = document.getElementById('lblManifoldStatus');
+      badge.textContent = result.isWatertight
+        ? `Manifold OK • ${result.volumeCm3.toFixed(1)} cm³`
+        : 'Advertencia de malla';
+
+      applySlicerClipping();
+    }
+
+    // Vincular cada slider con guardado en historial Undo al iniciar el arrastre
+    Object.keys(sliders).forEach((key) => {
+      const el = sliders[key];
+      el.addEventListener('pointerdown', () => {
+        pushUndoState(currentParams);
+      });
+      el.addEventListener('input', () => {
+        currentParams[key] = parseFloat(el.value);
+        syncUIFromParams();
+        rebuildSceneModel();
+      });
+      el.addEventListener('change', () => {
+        saveToLocalStorage(true);
+      });
+    });
+
+    // =========================================================================
+    // 8. EXPORTACIÓN DIRECTA: STL BINARIO 3D, OBJ 3D Y SVG TÉCNICO 2D
+    // =========================================================================
     function triggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -993,27 +1239,141 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-
-      toastExport.textContent = `¡${filename} descargado!`;
-      toastExport.classList.remove('opacity-0');
-      toastExport.classList.add('opacity-100');
-      setTimeout(() => toastExport.classList.add('opacity-0'), 2500);
+      showToast(`Descargado: ${filename}`);
     }
 
-    btnExportSTL.addEventListener('click', () => {
-      if (currentGeometry) exportBinarySTL(currentGeometry);
-    });
+    function exportBinarySTL(geometry, filename = 'bisel_curvo_140x180.stl') {
+      const nonIndexed = geometry.index ? geometry.toNonIndexed() : geometry;
+      const pos = nonIndexed.attributes.position;
+      const triCount = pos.count / 3;
 
-    btnExportOBJ.addEventListener('click', () => {
-      if (currentGeometry) exportOBJ(currentGeometry);
-    });
+      const buffer = new ArrayBuffer(84 + triCount * 50);
+      const view = new DataView(buffer);
 
-    btnExportSVG.addEventListener('click', () => {
+      const header = 'Bisel Automotriz 140x180mm - Watertight Manifold STL';
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
+      }
+      view.setUint32(80, triCount, true);
+
+      let offset = 84;
+      const vA = new THREE.Vector3();
+      const vB = new THREE.Vector3();
+      const vC = new THREE.Vector3();
+      const cb = new THREE.Vector3();
+      const ab = new THREE.Vector3();
+      const n = new THREE.Vector3();
+
+      for (let i = 0; i < pos.count; i += 3) {
+        vA.fromBufferAttribute(pos, i);
+        vB.fromBufferAttribute(pos, i + 1);
+        vC.fromBufferAttribute(pos, i + 2);
+
+        cb.subVectors(vC, vB);
+        ab.subVectors(vA, vB);
+        n.crossVectors(cb, ab).normalize();
+
+        view.setFloat32(offset, n.x, true); offset += 4;
+        view.setFloat32(offset, n.y, true); offset += 4;
+        view.setFloat32(offset, n.z, true); offset += 4;
+
+        view.setFloat32(offset, vA.x, true); offset += 4;
+        view.setFloat32(offset, vA.y, true); offset += 4;
+        view.setFloat32(offset, vA.z, true); offset += 4;
+
+        view.setFloat32(offset, vB.x, true); offset += 4;
+        view.setFloat32(offset, vB.y, true); offset += 4;
+        view.setFloat32(offset, vB.z, true); offset += 4;
+
+        view.setFloat32(offset, vC.x, true); offset += 4;
+        view.setFloat32(offset, vC.y, true); offset += 4;
+        view.setFloat32(offset, vC.z, true); offset += 4;
+
+        view.setUint16(offset, 0, true); offset += 2;
+      }
+
+      if (geometry.index) nonIndexed.dispose();
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      triggerDownload(blob, filename);
+    }
+
+    function exportOBJ(geometry, filename = 'bisel_curvo_140x180.obj') {
+      const pos = geometry.attributes.position;
+      const idx = geometry.index;
+      let out = `# Bisel Automotriz 140x180mm - Malla Manifold Estanca\no Bisel_140x180\n`;
+
+      for (let i = 0; i < pos.count; i++) {
+        out += `v ${pos.getX(i).toFixed(4)} ${pos.getY(i).toFixed(4)} ${pos.getZ(i).toFixed(4)}\n`;
+      }
+      if (idx) {
+        for (let i = 0; i < idx.count; i += 3) {
+          out += `f ${idx.getX(i) + 1} ${idx.getX(i + 1) + 1} ${idx.getX(i + 2) + 1}\n`;
+        }
+      }
+      triggerDownload(new Blob([out], { type: 'text/plain;charset=utf-8' }), filename);
+    }
+
+    function exportTechnicalSVG(filename = 'plano_bisel_140x180.svg') {
+      const W = FRAME_WIDTH;
+      const H = FRAME_HEIGHT;
+      const lip = currentParams.lipWidth;
+      const rOut = currentParams.radius;
+      const rIn = Math.max(1.0, rOut - lip);
+      const curveRad = (currentParams.shortCurve * Math.PI) / 180;
+      const R_curve = currentParams.shortCurve > 0.05 ? (W / curveRad) : 0;
+      const sagitta = currentParams.shortCurve > 0.05 ? R_curve * (1 - Math.cos((W / 2) / R_curve)) : 0;
+
+      const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="210mm" height="297mm" viewBox="0 0 210 297" style="background:#ffffff; font-family:Inter, sans-serif;">
+  <text x="15" y="16" font-size="5" font-weight="bold" fill="#0f172a">PLANO TÉCNICO 2D — BISEL CURVO 140 × 180 mm</text>
+  <text x="15" y="21.5" font-size="2.8" fill="#475569">Ancho marco: ${lip.toFixed(1)} mm | Grosor base: ${currentParams.baseThick.toFixed(1)} mm | Pared: ${currentParams.wallThick.toFixed(1)} mm | Draft: ${currentParams.draft.toFixed(1)}° | Flecha Z: ${sagitta.toFixed(2)} mm</text>
+
+  <!-- Vista en Planta -->
+  <g transform="translate(35, 32)">
+    <path fill="#1e293b" fill-rule="evenodd" d="
+      M ${rOut},0 H ${W - rOut} A ${rOut},${rOut} 0 0 1 ${W},${rOut}
+      V ${H - rOut} A ${rOut},${rOut} 0 0 1 ${W - rOut},${H}
+      H ${rOut} A ${rOut},${rOut} 0 0 1 0,${H - rOut}
+      V ${rOut} A ${rOut},${rOut} 0 0 1 ${rOut},0 Z
+      M ${lip + rIn},${lip} A ${rIn},${rIn} 0 0 0 ${lip},${lip + rIn}
+      V ${H - lip - rIn} A ${rIn},${rIn} 0 0 0 ${lip + rIn},${H - lip}
+      H ${W - lip - rIn} A ${rIn},${rIn} 0 0 0 ${W - lip},${H - lip - rIn}
+      V ${lip + rIn} A ${rIn},${rIn} 0 0 0 ${W - lip - rIn},${lip} H ${lip + rIn} Z
+    " />
+    <line x1="0" y1="-3" x2="${W}" y2="-3" stroke="#0284c7" stroke-width="0.3" />
+    <text x="${W / 2 - 8}" y="-4.5" font-size="2.8" fill="#0284c7" font-family="monospace">140.0 mm</text>
+    <line x1="${W + 3}" y1="0" x2="${W + 3}" y2="${H}" stroke="#0284c7" stroke-width="0.3" />
+    <text x="${W + 5}" y="${H / 2}" font-size="2.8" fill="#0284c7" font-family="monospace" transform="rotate(90, ${W + 5}, ${H / 2})">180.0 mm</text>
+  </g>
+
+  <!-- Alzado Frontal con Curvatura en Z -->
+  <g transform="translate(35, 232)">
+    <text x="0" y="-6" font-size="3.2" font-weight="bold" fill="#334155">ALZADO BORDE CORTO (CURVATURA Z = ${currentParams.shortCurve.toFixed(1)}°)</text>
+    <path d="M 0,0 Q ${W / 2},-${sagitta * 2} ${W},0 L ${W},${currentParams.wallH} Q ${W / 2},${currentParams.wallH - sagitta * 2} 0,${currentParams.wallH} Z"
+          fill="#e2e8f0" stroke="#0f172a" stroke-width="0.4" />
+    <text x="${W / 2 - 14}" y="-2" font-size="2.6" fill="#d97706" font-family="monospace">Flecha Z: ${sagitta.toFixed(2)} mm</text>
+  </g>
+</svg>`;
+      triggerDownload(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), filename);
+    }
+
+    document.getElementById('btnQuickSTL').addEventListener('click', () => {
+      if (bezelGeometry) exportBinarySTL(bezelGeometry);
+    });
+    document.getElementById('btnExportSTL').addEventListener('click', () => {
+      if (bezelGeometry) exportBinarySTL(bezelGeometry);
+    });
+    document.getElementById('btnExportOBJ').addEventListener('click', () => {
+      if (bezelGeometry) exportOBJ(bezelGeometry);
+    });
+    document.getElementById('btnExportSVG').addEventListener('click', () => {
       exportTechnicalSVG();
     });
 
+    // =========================================================================
+    // 9. BUCLE DE RENDERIZADO Y REDIMENSIONADO ADAPTATIVO
+    // =========================================================================
     window.addEventListener('resize', () => {
-      if (!container) return;
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
@@ -1025,8 +1385,11 @@
       renderer.render(scene, camera);
     }
 
-    window.onload = function() {
-      refreshModel();
+    window.onload = function () {
+      loadFromLocalStorage(true);
+      syncUIFromParams();
+      updateUndoUI();
+      rebuildSceneModel();
       animate();
     };
   </script>
