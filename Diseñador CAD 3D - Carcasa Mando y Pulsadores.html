@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Diseñador CAD 3D - Carcasa Mando y Pulsadores</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <style>
     body {
@@ -294,6 +295,28 @@
             <input type="number" id="tol" min="0" max="1.5" step="0.05" value="0.35" class="w-16 px-2 py-1 text-xs mono text-right bg-slate-900 border border-slate-700 rounded-md text-white focus:border-sky-400 focus:outline-none">
           </div>
         </div>
+
+        <div class="space-y-1 pt-1 border-t border-slate-800/70">
+          <div class="flex justify-between text-xs">
+            <label for="wallH" class="text-slate-300">Altura paredes (Vista 3D)</label>
+            <span class="mono text-amber-300 font-semibold"><span id="val-wallH">18</span> mm</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="range" id="wallH-range" min="8" max="40" step="0.5" value="18" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+            <input type="number" id="wallH" min="8" max="40" step="0.5" value="18" class="w-16 px-2 py-1 text-xs mono text-right bg-slate-900 border border-slate-700 rounded-md text-white focus:border-sky-400 focus:outline-none">
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="baseH" class="text-slate-300">Grosor placa base (Vista 3D)</label>
+            <span class="mono text-amber-300 font-semibold"><span id="val-baseH">2.5</span> mm</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input type="range" id="baseH-range" min="0" max="8" step="0.5" value="2.5" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+            <input type="number" id="baseH" min="0" max="8" step="0.5" value="2.5" class="w-16 px-2 py-1 text-xs mono text-right bg-slate-900 border border-slate-700 rounded-md text-white focus:border-sky-400 focus:outline-none">
+          </div>
+        </div>
       </div>
 
     </div>
@@ -330,36 +353,60 @@
           <button type="button" data-mode="base" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
             Placa Base SVG
           </button>
+          <button type="button" data-mode="3d" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition flex items-center gap-1">
+            🧊 Vista 3D
+          </button>
         </div>
       </div>
 
-      <!-- Selector de Fondo (Blanco a Negro) + Acciones rápidas y Dimensiones -->
-      <div class="flex flex-wrap items-center gap-3 text-xs">
-        <div class="flex items-center gap-2 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800" title="Cambiar color de fondo de blanco a negro">
-          <span class="text-[11px] font-medium text-slate-400">Fondo</span>
-          <span class="w-3 h-3 rounded-full bg-white border border-slate-400 shrink-0" title="Blanco"></span>
-          <input type="range" id="bgShadeSlider" min="0" max="100" step="1" value="95" class="bg-shade-slider w-24 sm:w-28" aria-label="Color de fondo de blanco a negro">
-          <span class="w-3 h-3 rounded-full bg-black border border-slate-500 shrink-0" title="Negro"></span>
+      <!-- Controles derechos: Selector de fondo blanco-negro, dimensiones y descarga rápida -->
+      <div class="flex flex-wrap items-center gap-3">
+        <div class="flex items-center gap-2 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800" title="Color de fondo del lienzo (blanco a negro)">
+          <span class="w-3 h-3 rounded-full bg-white border border-slate-400 shrink-0"></span>
+          <input type="range" id="bgShadeSlider" min="0" max="100" value="95" class="bg-shade-slider w-24 sm:w-28" aria-label="Color de fondo de blanco a negro">
+          <span class="w-3 h-3 rounded-full bg-black border border-slate-500 shrink-0"></span>
         </div>
 
-        <button id="btnQuickDownloadWalls" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-semibold transition flex items-center gap-1.5" title="Descargar SVG Paredes">
+        <span id="badge-dims" class="mono text-xs px-3 py-1.5 rounded-xl bg-slate-950 text-sky-300 border border-slate-800">
+          -- × -- mm
+        </span>
+
+        <button id="btnQuickDownloadWalls" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition shadow-md shadow-sky-500/20">
           ⬇ SVG Paredes
         </button>
-
-        <div class="px-3 py-1.5 rounded-full bg-sky-950/80 border border-sky-500/40 text-sky-300 mono font-semibold" id="badge-dims">
-          -- × -- mm
-        </div>
       </div>
     </header>
 
-    <!-- Notificación flotante (sin alert) -->
-    <div id="toastMsg" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-500/50 text-sky-200 text-xs font-semibold shadow-2xl"></div>
+    <!-- Contenedor del Lienzo SVG / 3D -->
+    <div id="cadViewport" class="flex-1 cad-grid flex items-center justify-center p-4 sm:p-6 overflow-auto relative min-h-[420px]">
+      <!-- Contenedor SVG 2D -->
+      <div id="canvas-holder" class="w-full h-full flex items-center justify-center"></div>
 
-    <!-- Contenedor del Lienzo SVG -->
-    <div id="cadViewport" class="flex-1 cad-grid flex items-center justify-center p-4 sm:p-6 overflow-auto relative">
-      <div id="canvas-holder" class="rounded-2xl p-2 sm:p-6 flex items-center justify-center max-w-full overflow-auto">
-        <!-- SVG renderizado dinámicamente -->
+      <!-- Contenedor Visor 3D -->
+      <div id="viewer3d-wrapper" class="hidden w-full h-full min-h-[420px] relative flex items-center justify-center">
+        <canvas id="canvas3d" class="w-full h-full block rounded-xl cursor-grab active:cursor-grabbing"></canvas>
+        <div class="absolute bottom-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+          <div class="flex flex-wrap items-center gap-1.5 pointer-events-auto">
+            <button id="btnToggleDevices3D" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-sky-300 border border-slate-700 text-xs font-semibold backdrop-blur-md shadow-lg transition">
+              👁 Dispositivos 3D: ON
+            </button>
+            <button id="btnResetCam3D" type="button" class="px-3 py-1.5 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold backdrop-blur-md shadow-lg transition">
+              🎯 Centrar
+            </button>
+            <button id="btnZoomIn3D" type="button" class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-sm font-bold backdrop-blur-md shadow-lg transition" title="Acercar">
+              +
+            </button>
+            <button id="btnZoomOut3D" type="button" class="w-8 h-8 rounded-xl bg-slate-900/90 hover:bg-slate-800 text-slate-200 border border-slate-700 text-sm font-bold backdrop-blur-md shadow-lg transition" title="Alejar">
+              −
+            </button>
+          </div>
+          <span class="hidden md:inline-block px-3 py-1.5 rounded-xl bg-slate-900/80 border border-slate-800 text-[11px] text-slate-400 backdrop-blur-md">
+            Arrastra para rotar · Rueda para zoom
+          </span>
+        </div>
       </div>
+
+      <div id="toastMsg" class="hidden fixed bottom-6 right-6 z-50 px-4 py-2.5 rounded-xl bg-slate-900/95 text-emerald-300 border border-emerald-500/40 text-xs font-semibold shadow-2xl backdrop-blur-md"></div>
     </div>
 
     <!-- Pie de ayuda para Impresión 3D -->
@@ -373,8 +420,9 @@
     // =========================================================================
     // CONFIGURACIÓN INICIAL Y ESTADO GLOBAL
     // =========================================================================
-    let currentViewMode = 'guides'; // 'guides' | 'walls' | 'base'
+    let currentViewMode = 'guides'; // 'guides' | 'walls' | 'base' | '3d'
     let currentBgShade = 95;        // 0 = Blanco, 100 = Negro
+    let showDevices3D = true;
 
     const STORAGE_KEY = 'cad_carcasa_mando_pulsadores_v3';
     const BG_STORAGE_KEY = 'cad_carcasa_bg_shade_v3';
@@ -383,7 +431,7 @@
       'remW', 'remD', 'remEndD', 'remR',
       'botW', 'botD', 'botR',
       'btnSpan', 'btnOffsetX', 'armOffset', 'armSlotD', 'gapY',
-      'wall', 'tol'
+      'wall', 'tol', 'wallH', 'baseH'
     ];
 
     const DEFAULT_VALUES = {
@@ -400,7 +448,9 @@
       armSlotD: 16,
       gapY: 0,
       wall: 3.2,
-      tol: 0.35
+      tol: 0.35,
+      wallH: 18,
+      baseH: 2.5
     };
 
     // =========================================================================
@@ -448,6 +498,7 @@
         if (toggleIcon) toggleIcon.textContent = '☰';
         if (toggleText) toggleText.textContent = 'Parámetros';
       }
+      setTimeout(resize3D, 60);
     }
 
     function applyBackgroundShade(shadeVal, persist = true) {
@@ -479,6 +530,7 @@
           localStorage.setItem(BG_STORAGE_KEY, String(clamped));
         } catch (e) {}
       }
+      update3DBackground();
       updatePreview();
     }
 
@@ -529,390 +581,282 @@
     }
 
     // =========================================================================
-    // MOTOR GEOMÉTRICO PARAMÉTRICO (EXACTO EN MILÍMETROS)
+    // MOTOR GEOMÉTRICO PARAMÉTRICO (2D SVG Y 3D)
     // =========================================================================
-    function f(n) {
-      return Number(n).toFixed(2);
-    }
-
     function computeGeometry(p) {
-      const w = Math.max(1.2, p.wall);
+      const w = Math.max(1, p.wall);
       const tol = Math.max(0, p.tol);
 
-      // Cavidad del mando (con tolerancia)
       const rW = p.remW + tol * 2;
       const rD = p.remD + tol * 2;
       const clampedEndD = Math.min(p.remEndD, p.remD);
       const rEndD = clampedEndD + tol * 2;
 
-      // Cavidad de cada pulsador (con tolerancia)
       const bW = p.botW + tol * 2;
       const bD = p.botD + tol * 2;
 
-      // Coordenadas locales X (0 = centro del mando)
-      const remInL = -rW / 2;
-      const remInR = rW / 2;
-      const remOutL = remInL - w;
-      const remOutR = remInR + w;
+      // Coordenadas X relativas al centro del mando (0)
+      const remInL0 = -rW / 2;
+      const remInR0 = rW / 2;
+      const remOutL0 = remInL0 - w;
+      const remOutR0 = remInR0 + w;
 
-      const btnCenterLocalX = p.btnOffsetX;
-      const leftActLocalX = btnCenterLocalX - p.btnSpan / 2;
-      const rightActLocalX = btnCenterLocalX + p.btnSpan / 2;
+      const btnCenter0 = p.btnOffsetX;
+      const leftAction0 = btnCenter0 - p.btnSpan / 2;
+      const rightAction0 = btnCenter0 + p.btnSpan / 2;
 
-      // Pulsador izquierdo: su costado interior (derecho) queda a armOffset a la izq del botón <
-      const lBotInR = leftActLocalX - p.armOffset;
-      const lBotInL = lBotInR - bW;
-      const lBotOutL = lBotInL - w;
-      const lBotOutR = lBotInR + w;
+      const lBotInR0 = leftAction0 - p.armOffset;
+      const lBotInL0 = lBotInR0 - bW;
+      const lBotOutL0 = lBotInL0 - w;
+      const lBotOutR0 = lBotInR0 + w;
 
-      // Pulsador derecho: su costado interior (izquierdo) queda a armOffset a la der del botón >
-      const rBotInL = rightActLocalX + p.armOffset;
-      const rBotInR = rBotInL + bW;
-      const rBotOutL = rBotInL - w;
-      const rBotOutR = rBotInR + w;
+      const rBotInL0 = rightAction0 + p.armOffset;
+      const rBotInR0 = rBotInL0 + bW;
+      const rBotOutL0 = rBotInL0 - w;
+      const rBotOutR0 = rBotInR0 + w;
 
-      // Límites X globales para desplazar el origen a X = 0
-      const minLocalX = Math.min(remOutL, lBotOutL);
-      const maxLocalX = Math.max(remOutR, rBotOutR);
-      const totalW = maxLocalX - minLocalX;
-      const shiftX = -minLocalX;
+      const minX0 = Math.min(remOutL0, lBotOutL0);
+      const maxX0 = Math.max(remOutR0, rBotOutR0);
+      const totalW = maxX0 - minX0;
+      const shiftX = -minX0;
+      const cx = totalW / 2;
 
-      // Coordenadas Y globales (0 = ápice superior exterior de la curva del mando)
+      // Coordenadas Y (0 = vértice exterior trasero curvo)
       const yApexOut = 0;
       const yApexIn = w;
       const yFrontIn = yApexIn + rD;
       const yFrontOut = yFrontIn + w;
-
       const yEndIn = yFrontIn - rEndD;
-      const yEndOut = yEndIn - w;
+      const yEndOut = Math.max(0, yEndIn - w);
 
-      // Puntos de control de curvas cuadráticas para que el vértice en t=0.5 pase exactamente por yApex
+      // Puntos de control de curva cuadrática para pasar exactamente por yApex en t=0.5
       const cyIn = 2 * yApexIn - yEndIn;
       const cyOut = 2 * yApexOut - yEndOut;
 
-      // Posición Y de los pulsadores (a ras cuando gapY = 0)
-      const botsTopY = yFrontIn + p.gapY;
+      const botsTopY = yFrontIn + Math.max(0, p.gapY);
       const botsBotY = botsTopY + bD;
       const totalH = botsBotY + w;
 
-      // Fondo del hueco central para las rótulas esféricas (garantizando pared guía lateral mínima de 4 mm)
-      const maxSlotY = botsBotY - Math.max(4, w);
-      const ySlotBot = Math.min(botsTopY + p.armSlotD, maxSlotY);
-      const yBridgeOut = Math.min(totalH, ySlotBot + Math.max(w * 1.4, 4.5));
+      const ySlotBot = Math.min(botsBotY - w, botsTopY + p.armSlotD);
+      const yBridgeOut = Math.min(totalH, ySlotBot + w);
 
-      // Desplazar todas las X al sistema SVG positivo [0 .. totalW]
       const g = {
-        w, tol, clampedEndD,
-        rW, rD, rEndD, bW, bD,
-        totalW, totalH,
-        cx: totalW / 2,
+        w, tol, rW, rD, rEndD, clampedEndD, bW, bD,
+        totalW, totalH, cx,
         remCenterX: shiftX,
-        remInL: remInL + shiftX,
-        remInR: remInR + shiftX,
-        remOutL: remOutL + shiftX,
-        remOutR: remOutR + shiftX,
-        btnCenterX: btnCenterLocalX + shiftX,
-        leftActionX: leftActLocalX + shiftX,
-        rightActionX: rightActLocalX + shiftX,
-        lBotInL: lBotInL + shiftX,
-        lBotInR: lBotInR + shiftX,
-        lBotOutL: lBotOutL + shiftX,
-        lBotOutR: lBotOutR + shiftX,
-        rBotInL: rBotInL + shiftX,
-        rBotInR: rBotInR + shiftX,
-        rBotOutL: rBotOutL + shiftX,
-        rBotOutR: rBotOutR + shiftX,
-        yApexOut, yApexIn,
-        yEndOut, yEndIn,
-        cyOut, cyIn,
-        yFrontIn, yFrontOut,
-        botsTopY, botsBotY,
-        ySlotBot, yBridgeOut
+        remInL: remInL0 + shiftX,
+        remInR: remInR0 + shiftX,
+        remOutL: remOutL0 + shiftX,
+        remOutR: remOutR0 + shiftX,
+        btnCenterX: btnCenter0 + shiftX,
+        leftActionX: leftAction0 + shiftX,
+        rightActionX: rightAction0 + shiftX,
+        lBotInL: lBotInL0 + shiftX,
+        lBotInR: lBotInR0 + shiftX,
+        lBotOutL: lBotOutL0 + shiftX,
+        lBotOutR: lBotOutR0 + shiftX,
+        rBotInL: rBotInL0 + shiftX,
+        rBotInR: rBotInR0 + shiftX,
+        rBotOutL: rBotOutL0 + shiftX,
+        rBotOutR: rBotOutR0 + shiftX,
+        yApexOut, yApexIn, yFrontIn, yFrontOut,
+        yEndIn, yEndOut, cyIn, cyOut,
+        botsTopY, botsBotY, ySlotBot, yBridgeOut
       };
 
-      // =======================================================================
-      // 1. CONTORNO EXTERIOR DE LA CARCASA (SILUETA BASE Y PARED EXTERIOR)
-      // =======================================================================
-      const rOutBot = Math.min(p.botR + w, bW / 2, bD / 2);
-      const hasCenterCut = (g.rBotOutL - g.lBotOutR) > 3 && (g.totalH - g.yBridgeOut) > 1.5;
-
-      let outer = [];
-      // Empezar en la esquina superior izquierda exterior del mando y trazar arco trasero hacia la derecha
-      outer.push(`M ${f(g.remOutL)} ${f(g.yEndOut)}`);
-      outer.push(`Q ${f(g.remCenterX)} ${f(g.cyOut)} ${f(g.remOutR)} ${f(g.yEndOut)}`);
-
-      // Lateral derecho: transición entre el mando y el pulsador derecho
-      if (g.rBotOutR < g.remOutR - 0.5) {
-        outer.push(`L ${f(g.remOutR)} ${f(g.yFrontOut)}`);
-        outer.push(`L ${f(g.rBotOutR)} ${f(g.yFrontOut)}`);
-      } else {
-        const rightWallX = Math.max(g.remOutR, g.rBotOutR);
-        outer.push(`L ${f(g.remOutR)} ${f(g.yFrontIn)}`);
-        outer.push(`L ${f(rightWallX)} ${f(g.yFrontIn)}`);
-      }
-
-      // Bajar por el costado exterior del pulsador derecho con esquina inferior redondeada
-      const rightOuterX = g.rBotOutR;
-      outer.push(`L ${f(rightOuterX)} ${f(g.totalH - rOutBot)}`);
-      outer.push(`Q ${f(rightOuterX)} ${f(g.totalH)} ${f(rightOuterX - rOutBot)} ${f(g.totalH)}`);
-
-      // Parte inferior (con rebaje central opcional entre ambos pulsadores para ahorrar material)
-      if (hasCenterCut) {
-        const rInnerBridge = Math.min(2.5, (g.rBotOutL - g.lBotOutR) / 4);
-        outer.push(`L ${f(g.rBotOutL + rInnerBridge)} ${f(g.totalH)}`);
-        outer.push(`Q ${f(g.rBotOutL)} ${f(g.totalH)} ${f(g.rBotOutL)} ${f(g.totalH - rInnerBridge)}`);
-        outer.push(`L ${f(g.rBotOutL)} ${f(g.yBridgeOut)}`);
-        outer.push(`L ${f(g.lBotOutR)} ${f(g.yBridgeOut)}`);
-        outer.push(`L ${f(g.lBotOutR)} ${f(g.totalH - rInnerBridge)}`);
-        outer.push(`Q ${f(g.lBotOutR)} ${f(g.totalH)} ${f(g.lBotOutR - rInnerBridge)} ${f(g.totalH)}`);
-      }
-
-      // Esquina inferior izquierda exterior del pulsador izquierdo
-      const leftOuterX = g.lBotOutL;
-      outer.push(`L ${f(leftOuterX + rOutBot)} ${f(g.totalH)}`);
-      outer.push(`Q ${f(leftOuterX)} ${f(g.totalH)} ${f(leftOuterX)} ${f(g.totalH - rOutBot)}`);
-
-      // Lateral izquierdo: transición entre pulsador izquierdo y mando
-      if (g.lBotOutL > g.remOutL + 0.5) {
-        outer.push(`L ${f(leftOuterX)} ${f(g.yFrontOut)}`);
-        outer.push(`L ${f(g.remOutL)} ${f(g.yFrontOut)}`);
-      } else {
-        outer.push(`L ${f(leftOuterX)} ${f(g.yFrontIn)}`);
-        outer.push(`L ${f(g.remOutL)} ${f(g.yFrontIn)}`);
-      }
-
-      outer.push(`L ${f(g.remOutL)} ${f(g.yEndOut)} Z`);
-      const outerPath = outer.join(' ');
-
-      // =======================================================================
-      // 2. CAVIDAD INTERIOR CONTINUA (MANDO + PULSADORES A RAS + VENTANA RÓTULAS)
-      // =======================================================================
-      const rInBot = Math.min(p.botR, bW / 2 - 0.5, bD / 2 - 0.5);
-      const rInRem = Math.min(p.remR, rEndD / 2 - 0.5);
-
-      let inner = [];
-      // Empezar en la esquina superior izquierda interior del mando y trazar arco trasero
-      inner.push(`M ${f(g.remInL)} ${f(g.yEndIn + rInRem)}`);
-      if (rInRem > 0.2) {
-        inner.push(`Q ${f(g.remInL)} ${f(g.yEndIn)} ${f(g.remInL + rInRem)} ${f(g.yEndIn)}`);
-      }
-      inner.push(`Q ${f(g.remCenterX)} ${f(g.cyIn)} ${f(g.remInR - rInRem)} ${f(g.yEndIn)}`);
-      if (rInRem > 0.2) {
-        inner.push(`Q ${f(g.remInR)} ${f(g.yEndIn)} ${f(g.remInR)} ${f(g.yEndIn + rInRem)}`);
-      }
-
-      // Pared interior derecha del mando hasta su frente plano
-      inner.push(`L ${f(g.remInR)} ${f(g.yFrontIn)}`);
-
-      // Labio frontal derecho (sujeta el mando) -> entrada al cajetín del pulsador derecho
-      inner.push(`L ${f(g.rBotInR)} ${f(g.yFrontIn)}`);
-
-      // Cavidad del pulsador derecho
-      inner.push(`L ${f(g.rBotInR)} ${f(g.botsBotY - rInBot)}`);
-      inner.push(`Q ${f(g.rBotInR)} ${f(g.botsBotY)} ${f(g.rBotInR - rInBot)} ${f(g.botsBotY)}`);
-      inner.push(`L ${f(g.rBotInL + rInBot)} ${f(g.botsBotY)}`);
-      inner.push(`Q ${f(g.rBotInL)} ${f(g.botsBotY)} ${f(g.rBotInL)} ${f(g.botsBotY - rInBot)}`);
-
-      // Pared guía interior derecha -> paso libre central para las rótulas y botones
-      inner.push(`L ${f(g.rBotInL)} ${f(g.ySlotBot)}`);
-      inner.push(`L ${f(g.lBotInR)} ${f(g.ySlotBot)}`);
-
-      // Cavidad del pulsador izquierdo
-      inner.push(`L ${f(g.lBotInR)} ${f(g.botsBotY - rInBot)}`);
-      inner.push(`Q ${f(g.lBotInR)} ${f(g.botsBotY)} ${f(g.lBotInR - rInBot)} ${f(g.botsBotY)}`);
-      inner.push(`L ${f(g.lBotInL + rInBot)} ${f(g.botsBotY)}`);
-      inner.push(`Q ${f(g.lBotInL)} ${f(g.botsBotY)} ${f(g.lBotInL)} ${f(g.botsBotY - rInBot)}`);
-
-      // Subir por el lateral izquierdo del pulsador izquierdo -> labio frontal izquierdo del mando
-      inner.push(`L ${f(g.lBotInL)} ${f(g.yFrontIn)}`);
-      inner.push(`L ${f(g.remInL)} ${f(g.yFrontIn)}`);
-      inner.push(`L ${f(g.remInL)} ${f(g.yEndIn + rInRem)} Z`);
-
-      const innerPath = inner.join(' ');
-      const compoundWallsPath = `${outerPath} ${innerPath}`;
-
-      return { g, outerPath, innerPath, compoundWallsPath };
+      return { g };
     }
 
-    // =========================================================================
-    // GENERACIÓN DE SVG (VISTA PREVIA INTERACTIVA Y EXPORTACIÓN 1:1 mm)
-    // =========================================================================
+    function f2(n) {
+      return Number(n).toFixed(2);
+    }
+
+    function buildOuterSVGPath(p, g) {
+      const rOutBot = Math.min(p.botR + g.w, g.bW / 2, g.bD / 2);
+      const hasCenterCut = (g.rBotOutL - g.lBotOutR) > 3 && (g.totalH - g.yBridgeOut) > 1.5;
+
+      const pts = [];
+      pts.push(`M ${f2(g.remOutL)} ${f2(g.yEndOut)}`);
+      pts.push(`Q ${f2(g.remCenterX)} ${f2(g.cyOut)} ${f2(g.remOutR)} ${f2(g.yEndOut)}`);
+
+      if (g.rBotOutR < g.remOutR - 0.5) {
+        pts.push(`L ${f2(g.remOutR)} ${f2(g.yFrontOut)}`);
+        pts.push(`L ${f2(g.rBotOutR)} ${f2(g.yFrontOut)}`);
+      } else {
+        const rightWallX = Math.max(g.remOutR, g.rBotOutR);
+        pts.push(`L ${f2(g.remOutR)} ${f2(g.yFrontIn)}`);
+        pts.push(`L ${f2(rightWallX)} ${f2(g.yFrontIn)}`);
+      }
+
+      const rightOuterX = g.rBotOutR;
+      pts.push(`L ${f2(rightOuterX)} ${f2(g.totalH - rOutBot)}`);
+      pts.push(`Q ${f2(rightOuterX)} ${f2(g.totalH)} ${f2(rightOuterX - rOutBot)} ${f2(g.totalH)}`);
+
+      if (hasCenterCut) {
+        const rInnerBridge = Math.min(2.5, (g.rBotOutL - g.lBotOutR) / 4);
+        pts.push(`L ${f2(g.rBotOutL + rInnerBridge)} ${f2(g.totalH)}`);
+        pts.push(`Q ${f2(g.rBotOutL)} ${f2(g.totalH)} ${f2(g.rBotOutL)} ${f2(g.totalH - rInnerBridge)}`);
+        pts.push(`L ${f2(g.rBotOutL)} ${f2(g.yBridgeOut)}`);
+        pts.push(`L ${f2(g.lBotOutR)} ${f2(g.yBridgeOut)}`);
+        pts.push(`L ${f2(g.lBotOutR)} ${f2(g.totalH - rInnerBridge)}`);
+        pts.push(`Q ${f2(g.lBotOutR)} ${f2(g.totalH)} ${f2(g.lBotOutR - rInnerBridge)} ${f2(g.totalH)}`);
+      }
+
+      const leftOuterX = g.lBotOutL;
+      pts.push(`L ${f2(leftOuterX + rOutBot)} ${f2(g.totalH)}`);
+      pts.push(`Q ${f2(leftOuterX)} ${f2(g.totalH)} ${f2(leftOuterX)} ${f2(g.totalH - rOutBot)}`);
+
+      if (g.lBotOutL > g.remOutL + 0.5) {
+        pts.push(`L ${f2(leftOuterX)} ${f2(g.yFrontOut)}`);
+        pts.push(`L ${f2(g.remOutL)} ${f2(g.yFrontOut)}`);
+      } else {
+        pts.push(`L ${f2(leftOuterX)} ${f2(g.yFrontIn)}`);
+        pts.push(`L ${f2(g.remOutL)} ${f2(g.yFrontIn)}`);
+      }
+
+      pts.push('Z');
+      return pts.join(' ');
+    }
+
+    function buildInnerSVGPath(p, g) {
+      const rInBot = Math.max(0, Math.min(p.botR, g.bW / 2 - 0.5, g.bD / 2 - 0.5));
+      const rInRem = Math.max(0, Math.min(p.remR, g.rEndD / 2 - 0.5));
+
+      const pts = [];
+      pts.push(`M ${f2(g.remInL)} ${f2(g.yEndIn + rInRem)}`);
+      if (rInRem > 0.2) {
+        pts.push(`Q ${f2(g.remInL)} ${f2(g.yEndIn)} ${f2(g.remInL + rInRem)} ${f2(g.yEndIn)}`);
+      }
+      pts.push(`Q ${f2(g.remCenterX)} ${f2(g.cyIn)} ${f2(g.remInR - rInRem)} ${f2(g.yEndIn)}`);
+      if (rInRem > 0.2) {
+        pts.push(`Q ${f2(g.remInR)} ${f2(g.yEndIn)} ${f2(g.remInR)} ${f2(g.yEndIn + rInRem)}`);
+      }
+
+      pts.push(`L ${f2(g.remInR)} ${f2(g.yFrontIn)}`);
+      pts.push(`L ${f2(g.rBotInR)} ${f2(g.yFrontIn)}`);
+      pts.push(`L ${f2(g.rBotInR)} ${f2(g.botsBotY - rInBot)}`);
+      pts.push(`Q ${f2(g.rBotInR)} ${f2(g.botsBotY)} ${f2(g.rBotInR - rInBot)} ${f2(g.botsBotY)}`);
+      pts.push(`L ${f2(g.rBotInL + rInBot)} ${f2(g.botsBotY)}`);
+      pts.push(`Q ${f2(g.rBotInL)} ${f2(g.botsBotY)} ${f2(g.rBotInL)} ${f2(g.botsBotY - rInBot)}`);
+
+      pts.push(`L ${f2(g.rBotInL)} ${f2(g.ySlotBot)}`);
+      pts.push(`L ${f2(g.lBotInR)} ${f2(g.ySlotBot)}`);
+
+      pts.push(`L ${f2(g.lBotInR)} ${f2(g.botsBotY - rInBot)}`);
+      pts.push(`Q ${f2(g.lBotInR)} ${f2(g.botsBotY)} ${f2(g.lBotInR - rInBot)} ${f2(g.botsBotY)}`);
+      pts.push(`L ${f2(g.lBotInL + rInBot)} ${f2(g.botsBotY)}`);
+      pts.push(`Q ${f2(g.lBotInL)} ${f2(g.botsBotY)} ${f2(g.lBotInL)} ${f2(g.botsBotY - rInBot)}`);
+
+      pts.push(`L ${f2(g.lBotInL)} ${f2(g.yFrontIn)}`);
+      pts.push(`L ${f2(g.remInL)} ${f2(g.yFrontIn)}`);
+      pts.push('Z');
+      return pts.join(' ');
+    }
+
     function buildPreviewSVG(p, mode) {
-      const { g, outerPath, compoundWallsPath } = computeGeometry(p);
-      const pad = 18;
-      const vbW = g.totalW + pad * 2;
-      const vbH = g.totalH + pad * 2;
-      const scalePx = 3.6;
+      const { g } = computeGeometry(p);
+      const outerPath = buildOuterSVGPath(p, g);
+      const innerPath = buildInnerSVGPath(p, g);
 
-      const activePath = mode === 'base' ? outerPath : compoundWallsPath;
-      const fillColor = mode === 'base' ? '#0284c7' : '#38bdf8';
+      const lum = Math.round(255 * (1 - currentBgShade / 100));
+      const isLight = lum > 135;
 
-      // Adaptar colores de guías y cotas al tono de fondo (0=blanco .. 100=negro)
-      const bgLum = Math.round(255 * (1 - currentBgShade / 100));
-      const isLightBg = bgLum > 135;
-      const dimAccent = isLightBg ? '#0369a1' : '#38bdf8';
-      const dimText = isLightBg ? '#0c4a6e' : '#7dd3fc';
-      const guideTitleColor = isLightBg ? '#0f172a' : '#e2e8f0';
-      const guideRemoteFill = isLightBg ? 'rgba(15, 23, 42, 0.08)' : 'rgba(241, 245, 249, 0.12)';
-      const guideRemoteStroke = isLightBg ? '#475569' : '#94a3b8';
-      const guideBotText = isLightBg ? '#065f46' : '#6ee7b7';
-      const guideSpanText = isLightBg ? '#be123c' : '#fda4af';
-      const wallStroke = isLightBg ? '#0284c7' : '#bae6fd';
+      const wallFill = isLight ? '#0284c7' : '#38bdf8';
+      const wallStroke = isLight ? '#0369a1' : '#bae6fd';
+      const dimText = isLight ? '#0f172a' : '#e2e8f0';
+      const dimLine = isLight ? '#475569' : '#64748b';
+      const remoteFill = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(248, 250, 252, 0.14)';
+      const remoteStroke = isLight ? '#475569' : '#94a3b8';
 
-      let guidesMarkup = '';
+      const padX = 16;
+      const padTop = 18;
+      const padBot = 18;
+      const vbX = -padX;
+      const vbY = -padTop;
+      const vbW = g.totalW + padX * 2;
+      const vbH = g.totalH + padTop + padBot;
+
+      let casingSVG = '';
+      if (mode === 'base') {
+        casingSVG = `<path d="${outerPath}" fill="${wallFill}" fill-opacity="0.88" stroke="${wallStroke}" stroke-width="0.6" />`;
+      } else {
+        casingSVG = `<path d="${outerPath} ${innerPath}" fill="${wallFill}" fill-rule="evenodd" fill-opacity="0.92" stroke="${wallStroke}" stroke-width="0.55" />`;
+      }
+
+      let guidesSVG = '';
       if (mode === 'guides') {
-        const xRemRealL = g.remInL + p.tol;
-        const xRemRealR = g.remInR - p.tol;
-        const yFrontReal = g.yFrontIn;
-        const yApexReal = yFrontReal - p.remD;
-        const yEndReal = yFrontReal - g.clampedEndD;
+        const xRemL = g.remInL + p.tol;
+        const xRemR = g.remInR - p.tol;
+        const yApexReal = g.yFrontIn - p.remD;
+        const yEndReal = g.yFrontIn - g.clampedEndD;
         const cyReal = 2 * yApexReal - yEndReal;
-        const btnY = yFrontReal;
+        const remRealPath = `M ${f2(xRemL)} ${f2(yEndReal)} Q ${f2(g.remCenterX)} ${f2(cyReal)} ${f2(xRemR)} ${f2(yEndReal)} L ${f2(xRemR)} ${f2(g.yFrontIn)} L ${f2(xRemL)} ${f2(g.yFrontIn)} Z`;
+
         const armBallY = g.botsTopY + Math.min(7.5, p.armSlotD * 0.48);
-        const distFromLeftEdge = (p.remW / 2 + p.btnOffsetX).toFixed(1);
+        const fromLeftMm = (p.remW / 2 + p.btnOffsetX).toFixed(1);
 
-        const remoteGuidePath =
-          `M ${f(xRemRealL)} ${f(yEndReal)} ` +
-          `Q ${f(g.remCenterX)} ${f(cyReal)} ${f(xRemRealR)} ${f(yEndReal)} ` +
-          `L ${f(xRemRealR)} ${f(yFrontReal)} ` +
-          `L ${f(xRemRealL)} ${f(yFrontReal)} Z`;
+        guidesSVG = `
+          <!-- Silueta del mando curvo -->
+          <path d="${remRealPath}" fill="${remoteFill}" stroke="${remoteStroke}" stroke-width="0.5" stroke-dasharray="2,1.5" />
 
-        guidesMarkup = `
-          <!-- Silueta Curvada del Mando a Distancia -->
-          <path d="${remoteGuidePath}"
-                fill="${guideRemoteFill}" stroke="${guideRemoteStroke}" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${f(g.remCenterX)}" y="${f(yFrontReal - p.remD * 0.56)}"
-                fill="${guideTitleColor}" font-size="3.0" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            MANDO CURVO (${p.remD} mm centro | ${g.clampedEndD} mm puntas)
-          </text>
+          <!-- Botones del mando (<, Stop, >) -->
+          <rect x="${f2(g.leftActionX - 5.5)}" y="${f2(g.yFrontIn - 2.6)}" width="11" height="2.6" rx="0.6" fill="#475569" stroke="#cbd5e1" stroke-width="0.35" />
+          <rect x="${f2(g.btnCenterX - 4.8)}" y="${f2(g.yFrontIn - 2.6)}" width="9.6" height="2.6" rx="0.6" fill="#475569" stroke="#cbd5e1" stroke-width="0.35" />
+          <rect x="${f2(g.rightActionX - 5.5)}" y="${f2(g.yFrontIn - 2.6)}" width="11" height="2.6" rx="0.6" fill="#475569" stroke="#cbd5e1" stroke-width="0.35" />
 
-          <!-- Eje central del mando vs Eje del grupo de botones -->
-          <line x1="${f(g.remCenterX)}" y1="${f(yApexReal - 2)}" x2="${f(g.remCenterX)}" y2="${f(btnY + 2)}"
-                stroke="#64748b" stroke-width="0.35" stroke-dasharray="1.5,1.5" />
-          <line x1="${f(g.btnCenterX)}" y1="${f(btnY - 12)}" x2="${f(g.btnCenterX)}" y2="${f(g.botsBotY + 2)}"
-                stroke="#fb7185" stroke-width="0.4" stroke-dasharray="2,1.5" />
+          <!-- Silueta de los dos pulsadores domóticos -->
+          <rect x="${f2(g.lBotInL + p.tol)}" y="${f2(g.botsTopY)}" width="${f2(p.botW)}" height="${f2(p.botD)}" rx="${f2(p.botR)}" fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.55" stroke-dasharray="2,1.5" />
+          <rect x="${f2(g.rBotInL + p.tol)}" y="${f2(g.botsTopY)}" width="${f2(p.botW)}" height="${f2(p.botD)}" rx="${f2(p.botR)}" fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.55" stroke-dasharray="2,1.5" />
 
-          <!-- Cota desde extremo izquierdo del mando al centro del botón Stop -->
-          <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.95">
-            <line x1="${f(xRemRealL)}" y1="${f(btnY - 10.5)}" x2="${f(g.btnCenterX)}" y2="${f(btnY - 10.5)}" stroke-dasharray="1.5,1" />
-            <line x1="${f(xRemRealL)}" y1="${f(btnY - 12.2)}" x2="${f(xRemRealL)}" y2="${f(btnY - 8.8)}" />
-            <line x1="${f(g.btnCenterX)}" y1="${f(btnY - 12.2)}" x2="${f(g.btnCenterX)}" y2="${f(btnY - 8.8)}" />
-          </g>
-          <text x="${f((xRemRealL + g.btnCenterX) / 2)}" y="${f(btnY - 11.8)}"
-                fill="${dimText}" font-size="2.7" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
-            Desde izq: ${distFromLeftEdge} mm
-          </text>
+          <!-- Brazos con rótula esférica y émbolo rojo -->
+          <circle cx="${f2(g.leftActionX)}" cy="${f2(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
+          <rect x="${f2(g.leftActionX - 1.1)}" y="${f2(g.yFrontIn + 0.5)}" width="2.2" height="${f2(Math.max(1, armBallY - g.yFrontIn))}" fill="#f8fafc" stroke="#64748b" stroke-width="0.3" />
+          <rect x="${f2(g.leftActionX - 3.4)}" y="${f2(g.yFrontIn + 0.2)}" width="6.8" height="2" rx="0.8" fill="#f43f5e" />
 
-          <!-- Botones del mando en su cara plana: (<) (Stop) (>) -->
-          <g fill="#1e293b" stroke="#cbd5e1" stroke-width="0.45">
-            <rect x="${f(g.leftActionX - 5.5)}" y="${f(btnY - 2.8)}" width="11" height="2.8" rx="0.5" />
-            <rect x="${f(g.btnCenterX - 4.8)}" y="${f(btnY - 2.8)}" width="9.6" height="2.8" rx="0.5" />
-            <rect x="${f(g.rightActionX - 5.5)}" y="${f(btnY - 2.8)}" width="11" height="2.8" rx="0.5" />
-          </g>
-          <text x="${f(g.leftActionX)}" y="${f(btnY - 0.7)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&lt;</text>
-          <rect x="${f(g.btnCenterX - 0.9)}" y="${f(btnY - 2.1)}" width="1.8" height="1.4" fill="none" stroke="#f8fafc" stroke-width="0.35" />
-          <text x="${f(g.rightActionX)}" y="${f(btnY - 0.7)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&gt;</text>
-
-          <!-- Siluetas de los dos Pulsadores Domóticos -->
-          <rect x="${f(g.lBotInL + p.tol)}" y="${f(g.botsTopY)}"
-                width="${f(p.botW)}" height="${f(p.botD)}" rx="${f(p.botR * 0.5)}"
-                fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${f(g.lBotInL + g.bW / 2)}" y="${f(g.botsTopY + g.bD / 2 + 1)}"
-                fill="${guideBotText}" font-size="2.7" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            PULSADOR IZQ
-          </text>
-
-          <rect x="${f(g.rBotInL + p.tol)}" y="${f(g.botsTopY)}"
-                width="${f(p.botW)}" height="${f(p.botD)}" rx="${f(p.botR * 0.5)}"
-                fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${f(g.rBotInL + g.bW / 2)}" y="${f(g.botsTopY + g.bD / 2 + 1)}"
-                fill="${guideBotText}" font-size="2.7" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            PULSADOR DER
-          </text>
-
-          <!-- Brazo Extensor Izquierdo con Rótula Esférica -->
-          <g>
-            <rect x="${f(g.lBotInR - 0.5)}" y="${f(armBallY - 1.6)}"
-                  width="${f(Math.max(1, g.leftActionX - g.lBotInR + 0.5))}" height="3.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.25" />
-            <circle cx="${f(g.leftActionX)}" cy="${f(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
-            <rect x="${f(g.leftActionX - 1.1)}" y="${f(btnY + 0.2)}"
-                  width="2.2" height="${f(Math.max(1, armBallY - btnY - 1.2))}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
-            <rect x="${f(g.leftActionX - 3.2)}" y="${f(btnY)}"
-                  width="6.4" height="1.6" rx="0.5" fill="#f43f5e" />
-          </g>
-
-          <!-- Brazo Extensor Derecho con Rótula Esférica -->
-          <g>
-            <rect x="${f(g.rightActionX)}" y="${f(armBallY - 1.6)}"
-                  width="${f(Math.max(1, g.rBotInL - g.rightActionX + 0.5))}" height="3.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.25" />
-            <circle cx="${f(g.rightActionX)}" cy="${f(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
-            <rect x="${f(g.rightActionX - 1.1)}" y="${f(btnY + 0.2)}"
-                  width="2.2" height="${f(Math.max(1, armBallY - btnY - 1.2))}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
-            <rect x="${f(g.rightActionX - 3.2)}" y="${f(btnY)}"
-                  width="6.4" height="1.6" rx="0.5" fill="#f43f5e" />
-          </g>
+          <circle cx="${f2(g.rightActionX)}" cy="${f2(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
+          <rect x="${f2(g.rightActionX - 1.1)}" y="${f2(g.yFrontIn + 0.5)}" width="2.2" height="${f2(Math.max(1, armBallY - g.yFrontIn))}" fill="#f8fafc" stroke="#64748b" stroke-width="0.3" />
+          <rect x="${f2(g.rightActionX - 3.4)}" y="${f2(g.yFrontIn + 0.2)}" width="6.8" height="2" rx="0.8" fill="#f43f5e" />
 
           <!-- Cota distancia entre botones < y > -->
-          <g stroke="#f43f5e" stroke-width="0.45">
-            <line x1="${f(g.leftActionX)}" y1="${f(btnY - 5.5)}" x2="${f(g.rightActionX)}" y2="${f(btnY - 5.5)}" stroke-dasharray="1.2,1.2" />
-            <line x1="${f(g.leftActionX)}" y1="${f(btnY - 7.0)}" x2="${f(g.leftActionX)}" y2="${f(btnY - 4.0)}" />
-            <line x1="${f(g.rightActionX)}" y1="${f(btnY - 7.0)}" x2="${f(g.rightActionX)}" y2="${f(btnY - 4.0)}" />
-          </g>
-          <text x="${f(g.btnCenterX)}" y="${f(btnY - 6.7)}" fill="${guideSpanText}" font-size="2.8" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
-            ↔ ${p.btnSpan} mm
-          </text>
+          <line x1="${f2(g.leftActionX)}" y1="${f2(g.yFrontIn - 6.5)}" x2="${f2(g.rightActionX)}" y2="${f2(g.yFrontIn - 6.5)}" stroke="#f43f5e" stroke-width="0.55" stroke-dasharray="1.5,1" />
+          <text x="${f2(g.btnCenterX)}" y="${f2(g.yFrontIn - 8.2)}" fill="#f43f5e" font-size="3.6" font-weight="700" text-anchor="middle" font-family="JetBrains Mono, monospace">${p.btnSpan} mm</text>
+
+          <!-- Cota posición desde extremo izquierdo -->
+          <line x1="${f2(xRemL)}" y1="${f2(-6.5)}" x2="${f2(g.btnCenterX)}" y2="${f2(-6.5)}" stroke="#0ea5e9" stroke-width="0.5" />
+          <line x1="${f2(xRemL)}" y1="${f2(-8.5)}" x2="${f2(xRemL)}" y2="${f2(-4.5)}" stroke="#0ea5e9" stroke-width="0.5" />
+          <line x1="${f2(g.btnCenterX)}" y1="${f2(-8.5)}" x2="${f2(g.btnCenterX)}" y2="${f2(-4.5)}" stroke="#0ea5e9" stroke-width="0.5" />
+          <text x="${f2((xRemL + g.btnCenterX) / 2)}" y="${f2(-8.5)}" fill="#38bdf8" font-size="3.4" font-weight="600" text-anchor="middle" font-family="JetBrains Mono, monospace">Desde izq: ${fromLeftMm} mm</text>
+
+          <!-- Cotas totales -->
+          <line x1="0" y1="${f2(g.totalH + 7)}" x2="${f2(g.totalW)}" y2="${f2(g.totalH + 7)}" stroke="${dimLine}" stroke-width="0.45" />
+          <text x="${f2(g.totalW / 2)}" y="${f2(g.totalH + 12)}" fill="${dimText}" font-size="3.8" font-weight="600" text-anchor="middle" font-family="JetBrains Mono, monospace">${g.totalW.toFixed(1)} mm × ${g.totalH.toFixed(1)} mm</text>
         `;
       }
 
-      const cadDimensionsMarkup = `
-        <!-- Cota Superior Ancho Exterior -->
-        <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.9">
-          <line x1="0" y1="-8" x2="${f(g.totalW)}" y2="-8" />
-          <line x1="0" y1="-11" x2="0" y2="-4" />
-          <line x1="${f(g.totalW)}" y1="-11" x2="${f(g.totalW)}" y2="-4" />
-        </g>
-        <text x="${f(g.cx)}" y="-10.5" fill="${dimAccent}" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600">
-          ${g.totalW.toFixed(1)} mm
-        </text>
-
-        <!-- Cota Derecha Alto Exterior -->
-        <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.9">
-          <line x1="${f(g.totalW + 8)}" y1="0" x2="${f(g.totalW + 8)}" y2="${f(g.totalH)}" />
-          <line x1="${f(g.totalW + 4)}" y1="0" x2="${f(g.totalW + 11)}" y2="0" />
-          <line x1="${f(g.totalW + 4)}" y1="${f(g.totalH)}" x2="${f(g.totalW + 11)}" y2="${f(g.totalH)}" />
-        </g>
-        <text x="${f(g.totalW + 13)}" y="${f(g.totalH / 2)}" fill="${dimAccent}" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600" transform="rotate(90, ${f(g.totalW + 13)}, ${f(g.totalH / 2)})">
-          ${g.totalH.toFixed(1)} mm
-        </text>
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg"
+             viewBox="${f2(vbX)} ${f2(vbY)} ${f2(vbW)} ${f2(vbH)}"
+             class="w-full max-w-[820px] h-auto select-none drop-shadow-2xl">
+          ${casingSVG}
+          ${guidesSVG}
+        </svg>
       `;
 
-      return {
-        g,
-        svg: `
-          <svg xmlns="http://www.w3.org/2000/svg"
-               width="${(vbW * scalePx).toFixed(0)}"
-               height="${(vbH * scalePx).toFixed(0)}"
-               viewBox="${-pad} ${-pad} ${f(vbW)} ${f(vbH)}"
-               class="max-w-full h-auto select-none">
-            <path d="${activePath}"
-                  fill="${fillColor}"
-                  fill-opacity="${mode === 'guides' ? '0.88' : '1'}"
-                  fill-rule="evenodd"
-                  stroke="${wallStroke}"
-                  stroke-width="0.35" />
-            ${guidesMarkup}
-            ${cadDimensionsMarkup}
-          </svg>
-        `
-      };
+      return { svg, g };
     }
 
     function buildExportSVG(p, type) {
-      const { g, outerPath, compoundWallsPath } = computeGeometry(p);
-      const pathData = type === 'base' ? outerPath : compoundWallsPath;
+      const { g } = computeGeometry(p);
+      const outerPath = buildOuterSVGPath(p, g);
+      const innerPath = buildInnerSVGPath(p, g);
+
+      const pathEl = type === 'base'
+        ? `<path d="${outerPath}" fill="#000000" stroke="none" />`
+        : `<path d="${outerPath} ${innerPath}" fill="#000000" fill-rule="evenodd" stroke="none" />`;
+
       return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${f(g.totalW)}mm" height="${f(g.totalH)}mm" viewBox="0 0 ${f(g.totalW)} ${f(g.totalH)}">
-  <path d="${pathData}" fill="#000000" fill-rule="evenodd" stroke="none" />
+<svg xmlns="http://www.w3.org/2000/svg" width="${g.totalW.toFixed(2)}mm" height="${g.totalH.toFixed(2)}mm" viewBox="0 0 ${g.totalW.toFixed(2)} ${g.totalH.toFixed(2)}">
+  ${pathEl}
 </svg>`;
     }
 
@@ -932,18 +876,469 @@
     }
 
     // =========================================================================
+    // VISOR 3D INTERACTIVO (THREE.JS)
+    // =========================================================================
+    let scene3D = null;
+    let camera3D = null;
+    let renderer3D = null;
+    let modelGroup3D = null;
+    let gridHelper3D = null;
+    let is3DInitialized = false;
+
+    const orbitState = {
+      theta: 0.55,
+      phi: 0.88,
+      radius: 215,
+      target: { x: 0, y: 10, z: 0 },
+      isDragging: false,
+      lastX: 0,
+      lastY: 0,
+      lastPinchDist: null
+    };
+
+    function updateCamera3DPosition() {
+      if (!camera3D) return;
+      const sinPhi = Math.sin(orbitState.phi);
+      const x = orbitState.target.x + orbitState.radius * sinPhi * Math.sin(orbitState.theta);
+      const y = orbitState.target.y + orbitState.radius * Math.cos(orbitState.phi);
+      const z = orbitState.target.z + orbitState.radius * sinPhi * Math.cos(orbitState.theta);
+      camera3D.position.set(x, y, z);
+      camera3D.lookAt(orbitState.target.x, orbitState.target.y, orbitState.target.z);
+    }
+
+    function update3DBackground() {
+      if (!scene3D) return;
+      const lum = Math.round(255 * (1 - currentBgShade / 100));
+      scene3D.background = new THREE.Color(`rgb(${lum}, ${lum}, ${lum})`);
+
+      if (gridHelper3D) {
+        scene3D.remove(gridHelper3D);
+        gridHelper3D.geometry.dispose();
+        if (Array.isArray(gridHelper3D.material)) {
+          gridHelper3D.material.forEach(m => m.dispose());
+        } else {
+          gridHelper3D.material.dispose();
+        }
+      }
+      const isLight = lum > 135;
+      gridHelper3D = new THREE.GridHelper(
+        260,
+        26,
+        isLight ? 0x0284c7 : 0x38bdf8,
+        isLight ? 0xcbd5e1 : 0x1e293b
+      );
+      gridHelper3D.position.y = -0.05;
+      scene3D.add(gridHelper3D);
+    }
+
+    function resize3D() {
+      if (!renderer3D || !camera3D) return;
+      const wrapper = document.getElementById('viewer3d-wrapper');
+      if (!wrapper || wrapper.classList.contains('hidden')) return;
+      const width = Math.max(1, wrapper.clientWidth);
+      const height = Math.max(1, wrapper.clientHeight);
+      renderer3D.setSize(width, height, false);
+      camera3D.aspect = width / height;
+      camera3D.updateProjectionMatrix();
+    }
+
+    function init3DViewer() {
+      if (is3DInitialized || typeof THREE === 'undefined') return;
+      const canvas = document.getElementById('canvas3d');
+      if (!canvas) return;
+
+      scene3D = new THREE.Scene();
+      camera3D = new THREE.PerspectiveCamera(40, 1, 1, 2000);
+      renderer3D = new THREE.WebGLRenderer({ canvas, antialias: true });
+      renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+
+      // Iluminación de estudio CAD
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+      scene3D.add(ambientLight);
+
+      const dirLight1 = new THREE.DirectionalLight(0xffffff, 0.75);
+      dirLight1.position.set(120, 180, 140);
+      scene3D.add(dirLight1);
+
+      const dirLight2 = new THREE.DirectionalLight(0xbae6fd, 0.35);
+      dirLight2.position.set(-140, 90, -110);
+      scene3D.add(dirLight2);
+
+      modelGroup3D = new THREE.Group();
+      scene3D.add(modelGroup3D);
+
+      update3DBackground();
+      updateCamera3DPosition();
+
+      // Controles de ratón (órbita y zoom)
+      canvas.addEventListener('mousedown', (e) => {
+        orbitState.isDragging = true;
+        orbitState.lastX = e.clientX;
+        orbitState.lastY = e.clientY;
+      });
+      window.addEventListener('mouseup', () => {
+        orbitState.isDragging = false;
+      });
+      window.addEventListener('mousemove', (e) => {
+        if (!orbitState.isDragging || currentViewMode !== '3d') return;
+        const dx = e.clientX - orbitState.lastX;
+        const dy = e.clientY - orbitState.lastY;
+        orbitState.lastX = e.clientX;
+        orbitState.lastY = e.clientY;
+        orbitState.theta -= dx * 0.008;
+        orbitState.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, orbitState.phi - dy * 0.008));
+        updateCamera3DPosition();
+      });
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        orbitState.radius = Math.max(70, Math.min(480, orbitState.radius + e.deltaY * 0.18));
+        updateCamera3DPosition();
+      }, { passive: false });
+
+      // Controles táctiles (1 dedo rota, 2 dedos zoom)
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+          orbitState.isDragging = true;
+          orbitState.lastX = e.touches[0].clientX;
+          orbitState.lastY = e.touches[0].clientY;
+          orbitState.lastPinchDist = null;
+        } else if (e.touches.length === 2) {
+          orbitState.isDragging = false;
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          orbitState.lastPinchDist = Math.hypot(dx, dy);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (currentViewMode !== '3d') return;
+        if (e.touches.length === 1 && orbitState.isDragging) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - orbitState.lastX;
+          const dy = e.touches[0].clientY - orbitState.lastY;
+          orbitState.lastX = e.touches[0].clientX;
+          orbitState.lastY = e.touches[0].clientY;
+          orbitState.theta -= dx * 0.01;
+          orbitState.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.04, orbitState.phi - dy * 0.01));
+          updateCamera3DPosition();
+        } else if (e.touches.length === 2 && orbitState.lastPinchDist !== null) {
+          e.preventDefault();
+          const dx = e.touches[0].clientX - e.touches[1].clientX;
+          const dy = e.touches[0].clientY - e.touches[1].clientY;
+          const dist = Math.hypot(dx, dy);
+          const delta = orbitState.lastPinchDist - dist;
+          orbitState.lastPinchDist = dist;
+          orbitState.radius = Math.max(70, Math.min(480, orbitState.radius + delta * 0.6));
+          updateCamera3DPosition();
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchend', () => {
+        orbitState.isDragging = false;
+        orbitState.lastPinchDist = null;
+      });
+
+      window.addEventListener('resize', resize3D);
+      is3DInitialized = true;
+
+      function animate3D() {
+        requestAnimationFrame(animate3D);
+        if (currentViewMode === '3d' && renderer3D && scene3D && camera3D) {
+          renderer3D.render(scene3D, camera3D);
+        }
+      }
+      animate3D();
+    }
+
+    function disposeGroup3D(group) {
+      while (group.children.length > 0) {
+        const child = group.children[0];
+        group.remove(child);
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) {
+          if (Array.isArray(child.material)) {
+            child.material.forEach(m => m.dispose());
+          } else {
+            child.material.dispose();
+          }
+        }
+      }
+    }
+
+    function buildOuterThreeShape(p, g) {
+      const sx = x => x - g.cx;
+      const sy = y => g.totalH / 2 - y;
+      const rOutBot = Math.min(p.botR + g.w, g.bW / 2, g.bD / 2);
+      const hasCenterCut = (g.rBotOutL - g.lBotOutR) > 3 && (g.totalH - g.yBridgeOut) > 1.5;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(sx(g.remOutL), sy(g.yEndOut));
+      shape.quadraticCurveTo(sx(g.remCenterX), sy(g.cyOut), sx(g.remOutR), sy(g.yEndOut));
+
+      if (g.rBotOutR < g.remOutR - 0.5) {
+        shape.lineTo(sx(g.remOutR), sy(g.yFrontOut));
+        shape.lineTo(sx(g.rBotOutR), sy(g.yFrontOut));
+      } else {
+        const rightWallX = Math.max(g.remOutR, g.rBotOutR);
+        shape.lineTo(sx(g.remOutR), sy(g.yFrontIn));
+        shape.lineTo(sx(rightWallX), sy(g.yFrontIn));
+      }
+
+      const rightOuterX = g.rBotOutR;
+      shape.lineTo(sx(rightOuterX), sy(g.totalH - rOutBot));
+      shape.quadraticCurveTo(sx(rightOuterX), sy(g.totalH), sx(rightOuterX - rOutBot), sy(g.totalH));
+
+      if (hasCenterCut) {
+        const rInnerBridge = Math.min(2.5, (g.rBotOutL - g.lBotOutR) / 4);
+        shape.lineTo(sx(g.rBotOutL + rInnerBridge), sy(g.totalH));
+        shape.quadraticCurveTo(sx(g.rBotOutL), sy(g.totalH), sx(g.rBotOutL), sy(g.totalH - rInnerBridge));
+        shape.lineTo(sx(g.rBotOutL), sy(g.yBridgeOut));
+        shape.lineTo(sx(g.lBotOutR), sy(g.yBridgeOut));
+        shape.lineTo(sx(g.lBotOutR), sy(g.totalH - rInnerBridge));
+        shape.quadraticCurveTo(sx(g.lBotOutR), sy(g.totalH), sx(g.lBotOutR - rInnerBridge), sy(g.totalH));
+      }
+
+      const leftOuterX = g.lBotOutL;
+      shape.lineTo(sx(leftOuterX + rOutBot), sy(g.totalH));
+      shape.quadraticCurveTo(sx(leftOuterX), sy(g.totalH), sx(leftOuterX), sy(g.totalH - rOutBot));
+
+      if (g.lBotOutL > g.remOutL + 0.5) {
+        shape.lineTo(sx(leftOuterX), sy(g.yFrontOut));
+        shape.lineTo(sx(g.remOutL), sy(g.yFrontOut));
+      } else {
+        shape.lineTo(sx(leftOuterX), sy(g.yFrontIn));
+        shape.lineTo(sx(g.remOutL), sy(g.yFrontIn));
+      }
+
+      shape.lineTo(sx(g.remOutL), sy(g.yEndOut));
+      shape.closePath();
+      return shape;
+    }
+
+    function buildInnerThreeHole(p, g) {
+      const sx = x => x - g.cx;
+      const sy = y => g.totalH / 2 - y;
+      const rInBot = Math.min(p.botR, g.bW / 2 - 0.5, g.bD / 2 - 0.5);
+      const rInRem = Math.min(p.remR, g.rEndD / 2 - 0.5);
+
+      const hole = new THREE.Path();
+      hole.moveTo(sx(g.remInL), sy(g.yEndIn + rInRem));
+      if (rInRem > 0.2) {
+        hole.quadraticCurveTo(sx(g.remInL), sy(g.yEndIn), sx(g.remInL + rInRem), sy(g.yEndIn));
+      }
+      hole.quadraticCurveTo(sx(g.remCenterX), sy(g.cyIn), sx(g.remInR - rInRem), sy(g.yEndIn));
+      if (rInRem > 0.2) {
+        hole.quadraticCurveTo(sx(g.remInR), sy(g.yEndIn), sx(g.remInR), sy(g.yEndIn + rInRem));
+      }
+
+      hole.lineTo(sx(g.remInR), sy(g.yFrontIn));
+      hole.lineTo(sx(g.rBotInR), sy(g.yFrontIn));
+      hole.lineTo(sx(g.rBotInR), sy(g.botsBotY - rInBot));
+      hole.quadraticCurveTo(sx(g.rBotInR), sy(g.botsBotY), sx(g.rBotInR - rInBot), sy(g.botsBotY));
+      hole.lineTo(sx(g.rBotInL + rInBot), sy(g.botsBotY));
+      hole.quadraticCurveTo(sx(g.rBotInL), sy(g.botsBotY), sx(g.rBotInL), sy(g.botsBotY - rInBot));
+
+      hole.lineTo(sx(g.rBotInL), sy(g.ySlotBot));
+      hole.lineTo(sx(g.lBotInR), sy(g.ySlotBot));
+
+      hole.lineTo(sx(g.lBotInR), sy(g.botsBotY - rInBot));
+      hole.quadraticCurveTo(sx(g.lBotInR), sy(g.botsBotY), sx(g.lBotInR - rInBot), sy(g.botsBotY));
+      hole.lineTo(sx(g.lBotInL + rInBot), sy(g.botsBotY));
+      hole.quadraticCurveTo(sx(g.lBotInL), sy(g.botsBotY), sx(g.lBotInL), sy(g.botsBotY - rInBot));
+
+      hole.lineTo(sx(g.lBotInL), sy(g.yFrontIn));
+      hole.lineTo(sx(g.remInL), sy(g.yFrontIn));
+      hole.lineTo(sx(g.remInL), sy(g.yEndIn + rInRem));
+      hole.closePath();
+      return hole;
+    }
+
+    function rebuild3DModel(p, g) {
+      if (!is3DInitialized || !modelGroup3D) return;
+      disposeGroup3D(modelGroup3D);
+
+      const baseH = Math.max(0, p.baseH);
+      const wallH = Math.max(2, p.wallH);
+
+      const casingMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        roughness: 0.42,
+        metalness: 0.12
+      });
+      const baseMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        roughness: 0.5,
+        metalness: 0.1
+      });
+      const edgeMat = new THREE.LineBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.45
+      });
+
+      // 1. Placa Base Extruida
+      if (baseH > 0.05) {
+        const baseShape = buildOuterThreeShape(p, g);
+        const baseGeo = new THREE.ExtrudeGeometry(baseShape, {
+          depth: baseH,
+          bevelEnabled: false,
+          curveSegments: 28
+        });
+        const baseMesh = new THREE.Mesh(baseGeo, baseMat);
+        baseMesh.rotation.x = -Math.PI / 2;
+        baseMesh.position.y = 0;
+        modelGroup3D.add(baseMesh);
+
+        const baseEdges = new THREE.LineSegments(new THREE.EdgesGeometry(baseGeo, 25), edgeMat);
+        baseEdges.rotation.x = -Math.PI / 2;
+        modelGroup3D.add(baseEdges);
+      }
+
+      // 2. Paredes Extruidas con Cavidad Interior
+      const wallsShape = buildOuterThreeShape(p, g);
+      wallsShape.holes.push(buildInnerThreeHole(p, g));
+      const wallsGeo = new THREE.ExtrudeGeometry(wallsShape, {
+        depth: wallH,
+        bevelEnabled: false,
+        curveSegments: 28
+      });
+      const wallsMesh = new THREE.Mesh(wallsGeo, casingMat);
+      wallsMesh.rotation.x = -Math.PI / 2;
+      wallsMesh.position.y = baseH;
+      modelGroup3D.add(wallsMesh);
+
+      const wallsEdges = new THREE.LineSegments(new THREE.EdgesGeometry(wallsGeo, 25), edgeMat);
+      wallsEdges.rotation.x = -Math.PI / 2;
+      wallsEdges.position.y = baseH;
+      modelGroup3D.add(wallsEdges);
+
+      // 3. Dispositivos fantasma en 3D (Mando curvo + 2 Pulsadores + Brazos)
+      if (showDevices3D) {
+        const sx = x => x - g.cx;
+        const sy = y => g.totalH / 2 - y;
+        const wz = y => y - g.totalH / 2;
+
+        // Mando a distancia curvo
+        const xRemRealL = g.remInL + p.tol;
+        const xRemRealR = g.remInR - p.tol;
+        const yFrontReal = g.yFrontIn;
+        const yApexReal = yFrontReal - p.remD;
+        const yEndReal = yFrontReal - g.clampedEndD;
+        const cyReal = 2 * yApexReal - yEndReal;
+
+        const remoteShape = new THREE.Shape();
+        remoteShape.moveTo(sx(xRemRealL), sy(yEndReal));
+        remoteShape.quadraticCurveTo(sx(g.remCenterX), sy(cyReal), sx(xRemRealR), sy(yEndReal));
+        remoteShape.lineTo(sx(xRemRealR), sy(yFrontReal));
+        remoteShape.lineTo(sx(xRemRealL), sy(yFrontReal));
+        remoteShape.closePath();
+
+        const remoteH = Math.max(wallH + 16, 36);
+        const remoteGeo = new THREE.ExtrudeGeometry(remoteShape, {
+          depth: remoteH,
+          bevelEnabled: false,
+          curveSegments: 24
+        });
+        const remoteMat = new THREE.MeshStandardMaterial({
+          color: 0xf8fafc,
+          roughness: 0.35,
+          transparent: true,
+          opacity: 0.38
+        });
+        const remoteMesh = new THREE.Mesh(remoteGeo, remoteMat);
+        remoteMesh.rotation.x = -Math.PI / 2;
+        remoteMesh.position.y = baseH + 0.1;
+        modelGroup3D.add(remoteMesh);
+
+        // Botones del mando (<, Stop, >)
+        const btnMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+        const btnH = 11;
+        const btnY3D = baseH + Math.min(wallH * 0.72, 16);
+        [
+          { x: g.leftActionX, w: 11 },
+          { x: g.btnCenterX, w: 9.6 },
+          { x: g.rightActionX, w: 11 }
+        ].forEach(b => {
+          const btnMesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, btnH, 1.4), btnMat);
+          btnMesh.position.set(sx(b.x), btnY3D, wz(yFrontReal) + 0.3);
+          modelGroup3D.add(btnMesh);
+        });
+
+        // Dos pulsadores domóticos
+        const botH = 34.5;
+        const botMat = new THREE.MeshStandardMaterial({
+          color: 0x10b981,
+          roughness: 0.4,
+          transparent: true,
+          opacity: 0.34
+        });
+        const botCenters = [
+          g.lBotInL + p.tol + p.botW / 2,
+          g.rBotInL + p.tol + p.botW / 2
+        ];
+        botCenters.forEach(cxBot => {
+          const botMesh = new THREE.Mesh(new THREE.BoxGeometry(p.botW, botH, p.botD), botMat);
+          botMesh.position.set(sx(cxBot), baseH + botH / 2 + 0.1, wz(g.botsTopY + p.botD / 2));
+          modelGroup3D.add(botMesh);
+        });
+
+        // Rótulas esféricas y émbolos
+        const armMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+        const tipMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.3 });
+        const armBallZ = wz(g.botsTopY + Math.min(7.5, p.armSlotD * 0.48));
+        const frontZ = wz(yFrontReal);
+        const rodLen = Math.max(2, armBallZ - frontZ);
+
+        [g.leftActionX, g.rightActionX].forEach(actX => {
+          const ball = new THREE.Mesh(new THREE.SphereGeometry(3.6, 16, 16), armMat);
+          ball.position.set(sx(actX), btnY3D, armBallZ);
+          modelGroup3D.add(ball);
+
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, rodLen, 12), armMat);
+          rod.rotation.x = Math.PI / 2;
+          rod.position.set(sx(actX), btnY3D, frontZ + rodLen / 2);
+          modelGroup3D.add(rod);
+
+          const tip = new THREE.Mesh(new THREE.CylinderGeometry(3.1, 3.1, 1.5, 16), tipMat);
+          tip.rotation.x = Math.PI / 2;
+          tip.position.set(sx(actX), btnY3D, frontZ + 0.9);
+          modelGroup3D.add(tip);
+        });
+      }
+
+      orbitState.target.y = (baseH + wallH) * 0.45;
+      updateCamera3DPosition();
+    }
+
+    // =========================================================================
     // RENDERIZADO PRINCIPAL Y ENLACE DE EVENTOS
     // =========================================================================
     function updatePreview() {
       const p = getParams();
-      const { g, svg } = buildPreviewSVG(p, currentViewMode);
-
       const holder = document.getElementById('canvas-holder');
-      if (holder) holder.innerHTML = svg;
+      const wrapper3D = document.getElementById('viewer3d-wrapper');
+      const { g } = computeGeometry(p);
+
+      if (currentViewMode === '3d') {
+        if (holder) holder.classList.add('hidden');
+        if (wrapper3D) wrapper3D.classList.remove('hidden');
+        init3DViewer();
+        resize3D();
+        rebuild3DModel(p, g);
+      } else {
+        if (wrapper3D) wrapper3D.classList.add('hidden');
+        if (holder) {
+          holder.classList.remove('hidden');
+          const { svg } = buildPreviewSVG(p, currentViewMode);
+          holder.innerHTML = svg;
+        }
+      }
 
       const dimsBadge = document.getElementById('badge-dims');
       if (dimsBadge) {
-        dimsBadge.textContent = `${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} mm`;
+        dimsBadge.textContent = currentViewMode === '3d'
+          ? `${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} × ${(p.baseH + p.wallH).toFixed(1)} mm`
+          : `${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} mm`;
       }
 
       const lblLeft = document.getElementById('lbl-fromLeftEdge');
@@ -1077,6 +1472,27 @@
       });
       document.getElementById('btnDownloadBase')?.addEventListener('click', () => {
         downloadSVG('base', 'carcasa_mando_pulsadores_base.svg');
+      });
+
+      // Controles flotantes de la Vista 3D
+      document.getElementById('btnToggleDevices3D')?.addEventListener('click', (e) => {
+        showDevices3D = !showDevices3D;
+        e.currentTarget.textContent = showDevices3D ? '👁 Dispositivos 3D: ON' : '👁 Dispositivos 3D: OFF';
+        updatePreview();
+      });
+      document.getElementById('btnResetCam3D')?.addEventListener('click', () => {
+        orbitState.theta = 0.55;
+        orbitState.phi = 0.88;
+        orbitState.radius = 215;
+        updateCamera3DPosition();
+      });
+      document.getElementById('btnZoomIn3D')?.addEventListener('click', () => {
+        orbitState.radius = Math.max(70, orbitState.radius - 25);
+        updateCamera3DPosition();
+      });
+      document.getElementById('btnZoomOut3D')?.addEventListener('click', () => {
+        orbitState.radius = Math.min(480, orbitState.radius + 25);
+        updateCamera3DPosition();
       });
     }
 
