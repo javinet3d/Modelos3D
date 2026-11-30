@@ -14,51 +14,90 @@
       font-family: 'JetBrains Mono', monospace;
     }
     .cad-grid {
-      background-color: #090d16;
+      --cad-bg: rgb(13, 13, 13);
+      --cad-grid-minor: rgba(56, 189, 248, 0.08);
+      --cad-grid-major: rgba(56, 189, 248, 0.18);
+      background-color: var(--cad-bg);
       background-image:
-        linear-gradient(to right, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.07) 1px, transparent 1px),
-        linear-gradient(to right, rgba(56, 189, 248, 0.16) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.16) 1px, transparent 1px);
+        linear-gradient(to right, var(--cad-grid-minor) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--cad-grid-minor) 1px, transparent 1px),
+        linear-gradient(to right, var(--cad-grid-major) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--cad-grid-major) 1px, transparent 1px);
       background-size: 10px 10px, 10px 10px, 50px 50px, 50px 50px;
+      transition: background-color 0.12s ease;
     }
     input[type="range"] {
       accent-color: #38bdf8;
+    }
+    .bg-shade-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 9999px;
+      background: linear-gradient(to right, #ffffff 0%, #808080 50%, #000000 100%);
+      border: 1px solid #475569;
+      outline: none;
+      cursor: pointer;
+    }
+    .bg-shade-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+    .bg-shade-slider::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #f8fafc;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
     }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col lg:flex-row overflow-x-hidden">
 
-  <!-- PANEL LATERAL DE PARÁMETROS -->
-  <aside class="w-full lg:w-[420px] bg-slate-900/95 border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col lg:h-screen lg:sticky lg:top-0 z-10 shadow-2xl">
+  <!-- PANEL LATERAL DE PARÁMETROS (OCULTO POR DEFECTO) -->
+  <aside id="paramsPanel" class="hidden fixed inset-y-0 left-0 z-40 w-full sm:w-[410px] lg:static lg:w-[410px] bg-slate-900/95 backdrop-blur-md border-b lg:border-b-0 lg:border-r border-slate-800 flex flex-col h-screen lg:sticky lg:top-0 shadow-2xl">
     <!-- Cabecera + Gestión de Ajustes -->
-    <div class="p-4 border-b border-slate-800 bg-slate-950/60 space-y-3">
-      <div class="flex items-center justify-between">
+    <div class="p-4 border-b border-slate-800 bg-slate-950/70 space-y-3">
+      <div class="flex items-center justify-between gap-2">
         <div>
           <div class="flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-pulse"></span>
-            <h1 class="text-base font-bold tracking-tight text-white">CAD Parametric 3D v2</h1>
+            <h1 class="text-base font-bold tracking-tight text-white">CAD Parametric 3D</h1>
           </div>
           <p class="text-xs text-slate-400 mt-0.5">Mando Curvo + Pulsadores a Ras (Escala 1:1 mm)</p>
         </div>
-        <span id="saveStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 hidden">
-          ✓ Guardado
-        </span>
+        <div class="flex items-center gap-2">
+          <span id="saveStatusBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/50 hidden">
+            ✓ Guardado
+          </span>
+          <button id="btnCloseParams" type="button" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 flex items-center justify-center text-sm font-bold transition" title="Ocultar menú de parámetros">
+            ✕
+          </button>
+        </div>
       </div>
 
       <!-- Barra de Guardar / Cargar / Resetear Ajustes -->
       <div class="grid grid-cols-4 gap-1.5 pt-1">
-        <button id="btnSaveLocal" class="px-2 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition flex items-center justify-center gap-1" title="Guardar medidas en el navegador">
+        <button id="btnSaveLocal" type="button" class="px-2 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold transition flex items-center justify-center gap-1" title="Guardar medidas en el navegador">
           💾 Guardar
         </button>
-        <button id="btnExportJSON" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition flex items-center justify-center gap-1" title="Descargar archivo de configuración JSON">
+        <button id="btnExportJSON" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition flex items-center justify-center gap-1" title="Descargar archivo de configuración JSON">
           ⬇ JSON
         </button>
         <label class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] font-medium transition flex items-center justify-center gap-1 cursor-pointer" title="Cargar archivo de configuración JSON">
           ⬆ Cargar
           <input type="file" id="inputImportJSON" accept=".json" class="hidden">
         </label>
-        <button id="btnReset" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-700/50 text-[11px] font-medium transition flex items-center justify-center gap-1" title="Restaurar valores de fábrica">
+        <button id="btnReset" type="button" class="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 hover:border-rose-700/50 text-[11px] font-medium transition flex items-center justify-center gap-1" title="Restaurar valores de fábrica">
           ↺ Reset
         </button>
       </div>
@@ -74,7 +113,6 @@
           <span class="text-[11px] text-slate-400 mono">Arco Trasero</span>
         </div>
 
-        <!-- Ancho Mando -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="remW" class="text-slate-300">Largo total del mando</label>
@@ -86,10 +124,9 @@
           </div>
         </div>
 
-        <!-- Grosor Central Mando (Panzeado/Curva máxima) -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
-            <label for="remD" class="text-slate-300" title="Grosor en la parte central más ancha del mando">Grosor en el CENTRO (máx)</label>
+            <label for="remD" class="text-slate-300">Grosor en el CENTRO (máx)</label>
             <span class="mono text-sky-300 font-semibold"><span id="val-remD">22</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
@@ -98,10 +135,9 @@
           </div>
         </div>
 
-        <!-- Grosor Extremos Mando (Curvatura hacia las puntas) -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
-            <label for="remEndD" class="text-slate-300" title="Grosor en los extremos izquierdo y derecho para adaptarse a la curva del mando">Grosor en EXTREMOS (puntas)</label>
+            <label for="remEndD" class="text-slate-300">Grosor en EXTREMOS (puntas)</label>
             <span class="mono text-sky-300 font-semibold"><span id="val-remEndD">14.5</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
@@ -110,7 +146,6 @@
           </div>
         </div>
 
-        <!-- Radio esquinas mando -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="remR" class="text-slate-300">Redondeo puntas mando</label>
@@ -130,7 +165,6 @@
           <span class="text-[11px] text-slate-400 mono">Pegados al Mando</span>
         </div>
 
-        <!-- Ancho Pulsador -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="botW" class="text-slate-300">Ancho cuerpo pulsador</label>
@@ -142,7 +176,6 @@
           </div>
         </div>
 
-        <!-- Fondo Pulsador -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="botD" class="text-slate-300">Fondo cuerpo pulsador</label>
@@ -154,7 +187,6 @@
           </div>
         </div>
 
-        <!-- Radio Pulsador -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="botR" class="text-slate-300">Radio esquinas traseras</label>
@@ -174,7 +206,6 @@
           <span class="text-[11px] text-slate-400 mono">Sin Separación</span>
         </div>
 
-        <!-- Distancia entre botones < y > -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="btnSpan" class="text-slate-300">Distancia entre centros &lt; y &gt;</label>
@@ -186,10 +217,9 @@
           </div>
         </div>
 
-        <!-- Posición lateral de los botones en el mando -->
         <div class="space-y-1 pt-1 border-t border-slate-800/70">
           <div class="flex justify-between text-xs">
-            <label for="btnOffsetX" class="text-slate-300" title="0 mm = Botones centrados en el mando. Negativo = hacia la izquierda, Positivo = hacia la derecha">Posición botones (Desfase centro)</label>
+            <label for="btnOffsetX" class="text-slate-300">Posición botones (Desfase centro)</label>
             <span class="mono text-rose-300 font-semibold"><span id="val-btnOffsetX">0</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
@@ -202,10 +232,9 @@
           </div>
         </div>
 
-        <!-- Desfase brazo lateral -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
-            <label for="armOffset" class="text-slate-300" title="Distancia desde el costado interior del pulsador hasta el centro del émbolo que pulsa el botón">Salida lateral del brazo/rótula</label>
+            <label for="armOffset" class="text-slate-300">Salida lateral del brazo/rótula</label>
             <span class="mono text-rose-300 font-semibold"><span id="val-armOffset">6.5</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
@@ -214,22 +243,20 @@
           </div>
         </div>
 
-        <!-- Espacio libre para la bola/rótula del brazo -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
-            <label for="armSlotD" class="text-slate-300" title="Espacio libre desde el frente del mando hacia atrás para alojar la bola de la rótula sin rozar">Hueco libre para rótula/brazo</label>
+            <label for="armSlotD" class="text-slate-300">Hueco libre para rótula/brazo</label>
             <span class="mono text-rose-300 font-semibold"><span id="val-armSlotD">16</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
-            <input type="range" id="armSlotD-range" min="8" max="30" step="0.5" value="16" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer">
-            <input type="number" id="armSlotD" min="8" max="30" step="0.5" value="16" class="w-16 px-2 py-1 text-xs mono text-right bg-slate-900 border border-slate-700 rounded-md text-white focus:border-sky-400 focus:outline-none">
+            <input type="range" id="armSlotD-range" min="8" max="28" step="0.5" value="16" class="w-full h-1.5 bg-slate-800 rounded-lg cursor-pointer">
+            <input type="number" id="armSlotD" min="8" max="28" step="0.5" value="16" class="w-16 px-2 py-1 text-xs mono text-right bg-slate-900 border border-slate-700 rounded-md text-white focus:border-sky-400 focus:outline-none">
           </div>
         </div>
 
-        <!-- Separación frontal (0 mm por defecto para pegarlos al mando) -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
-            <label for="gapY" class="text-slate-300" title="0 mm = Pulsador apoyado directamente contra el mando sin tabique intermedio">Separación mando-pulsador</label>
+            <label for="gapY" class="text-slate-300">Separación mando-pulsador</label>
             <span class="mono text-rose-300 font-semibold"><span id="val-gapY">0</span> mm</span>
           </div>
           <div class="flex items-center gap-2">
@@ -246,7 +273,6 @@
           <span class="text-[11px] text-slate-400 mono">Tolerancias</span>
         </div>
 
-        <!-- Grosor de pared -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="wall" class="text-slate-300">Grosor de paredes</label>
@@ -258,7 +284,6 @@
           </div>
         </div>
 
-        <!-- Tolerancia -->
         <div class="space-y-1">
           <div class="flex justify-between text-xs">
             <label for="tol" class="text-slate-300">Holgura / Tolerancia encaje</label>
@@ -275,71 +300,93 @@
 
     <!-- Botones de Exportación SVG -->
     <div class="p-4 border-t border-slate-800 bg-slate-950/90 space-y-2.5">
-      <button id="btnDownloadWalls" class="w-full py-2.5 px-4 bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
-        <span>⬇ Descargar SVG Paredes (Para Extruir 18-20mm)</span>
+      <button id="btnDownloadWalls" type="button" class="w-full py-2.5 px-4 bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-xs rounded-xl shadow-lg shadow-sky-500/20 transition flex items-center justify-center gap-2">
+        <span>⬇ Descargar SVG Paredes (Extruir 18-20mm)</span>
       </button>
-      <button id="btnDownloadBase" class="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-slate-200 font-semibold text-xs rounded-xl border border-slate-700 transition flex items-center justify-center gap-2">
-        <span>⬇ Descargar SVG Placa Base (Para Extruir 2-3mm)</span>
+      <button id="btnDownloadBase" type="button" class="w-full py-2 px-4 bg-slate-800 hover:bg-slate-700 active:scale-[0.99] text-slate-200 font-semibold text-xs rounded-xl border border-slate-700 transition flex items-center justify-center gap-2">
+        <span>⬇ Descargar SVG Placa Base (Extruir 2-3mm)</span>
       </button>
     </div>
   </aside>
 
   <!-- LIENZO PRINCIPAL DE PREVISUALIZACIÓN CAD -->
-  <main class="flex-1 flex flex-col min-h-screen">
+  <main class="flex-1 flex flex-col min-h-screen w-full">
     <!-- Barra de Herramientas del Visor -->
-    <header class="p-4 border-b border-slate-800 bg-slate-900/70 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-2 bg-slate-950 p-1 rounded-xl border border-slate-800">
-        <button data-mode="guides" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
-          Paredes + Guías
+    <header class="p-3 sm:p-4 border-b border-slate-800 bg-slate-900/90 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Botón Menú de Parámetros -->
+        <button id="btnToggleParams" type="button" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/40 shadow-sm transition flex items-center gap-2" aria-expanded="false" aria-controls="paramsPanel">
+          <span id="toggleParamsIcon">☰</span>
+          <span id="toggleParamsText">Parámetros</span>
         </button>
-        <button data-mode="walls" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
-          Solo Paredes SVG
-        </button>
-        <button data-mode="base" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
-          Placa Base SVG
-        </button>
+
+        <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+          <button type="button" data-mode="guides" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 transition">
+            Paredes + Guías
+          </button>
+          <button type="button" data-mode="walls" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            Solo Paredes SVG
+          </button>
+          <button type="button" data-mode="base" class="view-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition">
+            Placa Base SVG
+          </button>
+        </div>
       </div>
 
-      <!-- Leyenda y Dimensiones Totales -->
-      <div class="flex flex-wrap items-center gap-4 text-xs">
-        <div class="flex items-center gap-2">
-          <span class="w-3 h-3 rounded-sm bg-sky-400 inline-block"></span>
-          <span class="text-slate-300">Carcasa 3D</span>
+      <!-- Selector de Fondo (Blanco a Negro) + Acciones rápidas y Dimensiones -->
+      <div class="flex flex-wrap items-center gap-3 text-xs">
+        <div class="flex items-center gap-2 bg-slate-950/90 px-3 py-1.5 rounded-xl border border-slate-800" title="Cambiar color de fondo de blanco a negro">
+          <span class="text-[11px] font-medium text-slate-400">Fondo</span>
+          <span class="w-3 h-3 rounded-full bg-white border border-slate-400 shrink-0" title="Blanco"></span>
+          <input type="range" id="bgShadeSlider" min="0" max="100" step="1" value="95" class="bg-shade-slider w-24 sm:w-28" aria-label="Color de fondo de blanco a negro">
+          <span class="w-3 h-3 rounded-full bg-black border border-slate-500 shrink-0" title="Negro"></span>
         </div>
-        <div class="flex items-center gap-2">
-          <span class="w-3 h-3 rounded-sm bg-emerald-400/30 border border-emerald-400 inline-block"></span>
-          <span class="text-slate-300">Pulsadores a Ras</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <span class="w-3 h-3 rounded-sm bg-rose-500 inline-block"></span>
-          <span class="text-slate-300">Émbolos (&lt; / &gt;)</span>
-        </div>
-        <div class="px-3 py-1 rounded-full bg-sky-950/80 border border-sky-500/40 text-sky-300 mono font-semibold" id="badge-dims">
+
+        <button id="btnQuickDownloadWalls" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40 font-semibold transition flex items-center gap-1.5" title="Descargar SVG Paredes">
+          ⬇ SVG Paredes
+        </button>
+
+        <div class="px-3 py-1.5 rounded-full bg-sky-950/80 border border-sky-500/40 text-sky-300 mono font-semibold" id="badge-dims">
           -- × -- mm
         </div>
       </div>
     </header>
 
+    <!-- Notificación flotante (sin alert) -->
+    <div id="toastMsg" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-500/50 text-sky-200 text-xs font-semibold shadow-2xl"></div>
+
     <!-- Contenedor del Lienzo SVG -->
-    <div class="flex-1 cad-grid flex items-center justify-center p-6 overflow-auto relative">
-      <div id="canvas-holder" class="bg-slate-950/75 backdrop-blur-sm border border-slate-800/90 rounded-2xl p-6 shadow-2xl flex items-center justify-center max-w-full overflow-auto">
+    <div id="cadViewport" class="flex-1 cad-grid flex items-center justify-center p-4 sm:p-6 overflow-auto relative">
+      <div id="canvas-holder" class="rounded-2xl p-2 sm:p-6 flex items-center justify-center max-w-full overflow-auto">
         <!-- SVG renderizado dinámicamente -->
       </div>
     </div>
 
     <!-- Pie de ayuda para Impresión 3D -->
-    <footer class="px-6 py-3 bg-slate-900/90 border-t border-slate-800 text-xs text-slate-400 flex flex-wrap justify-between gap-2">
+    <footer class="px-5 py-3 bg-slate-900/90 border-t border-slate-800 text-xs text-slate-400 flex flex-wrap justify-between gap-2">
       <span>💡 <strong class="text-slate-200">Contacto directo:</strong> Los pulsadores apoyan a ras del frontal plano del mando (separación <code class="text-sky-300">0 mm</code>) para aprovechar todo el recorrido corto del émbolo.</span>
       <span class="mono text-slate-400">SVG real 1:1 en milímetros (fill-rule: evenodd)</span>
     </footer>
   </main>
 
   <script>
-    // Estado global de la vista actual ('guides', 'walls', 'base')
-    let currentViewMode = 'guides';
-    const STORAGE_KEY = 'cad_carcasa_mando_pulsadores_v2';
+    // =========================================================================
+    // CONFIGURACIÓN INICIAL Y ESTADO GLOBAL
+    // =========================================================================
+    let currentViewMode = 'guides'; // 'guides' | 'walls' | 'base'
+    let currentBgShade = 95;        // 0 = Blanco, 100 = Negro
 
-    const defaultValues = {
+    const STORAGE_KEY = 'cad_carcasa_mando_pulsadores_v3';
+    const BG_STORAGE_KEY = 'cad_carcasa_bg_shade_v3';
+
+    const PARAM_KEYS = [
+      'remW', 'remD', 'remEndD', 'remR',
+      'botW', 'botD', 'botR',
+      'btnSpan', 'btnOffsetX', 'armOffset', 'armSlotD', 'gapY',
+      'wall', 'tol'
+    ];
+
+    const DEFAULT_VALUES = {
       remW: 132,
       remD: 22,
       remEndD: 14.5,
@@ -356,39 +403,117 @@
       tol: 0.35
     };
 
-    const paramKeys = Object.keys(defaultValues);
+    // =========================================================================
+    // UTILIDADES DE INTERFAZ (TOAST, MENÚ, FONDO, GUARDADO)
+    // =========================================================================
+    let toastTimer = null;
+    function showToast(message) {
+      const toast = document.getElementById('toastMsg');
+      if (!toast) return;
+      toast.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+    }
 
-    function showSaveBadge(text = '✓ Ajustes guardados') {
+    let badgeTimer = null;
+    function flashSavedBadge(text = '✓ Guardado') {
       const badge = document.getElementById('saveStatusBadge');
       if (!badge) return;
       badge.textContent = text;
       badge.classList.remove('hidden');
-      clearTimeout(window._saveBadgeTimer);
-      window._saveBadgeTimer = setTimeout(() => {
-        badge.classList.add('hidden');
-      }, 2200);
+      clearTimeout(badgeTimer);
+      badgeTimer = setTimeout(() => badge.classList.add('hidden'), 2000);
     }
 
-    function applyParamsToUI(paramsObj) {
-      paramKeys.forEach(key => {
-        const val = paramsObj[key] !== undefined ? paramsObj[key] : defaultValues[key];
-        const numInput = document.getElementById(key);
-        const rangeInput = document.getElementById(`${key}-range`);
-        const valLabel = document.getElementById(`val-${key}`);
-        if (numInput) numInput.value = val;
-        if (rangeInput) rangeInput.value = val;
-        if (valLabel) valLabel.textContent = val;
+    function setParamsPanelVisible(visible) {
+      const panel = document.getElementById('paramsPanel');
+      const toggleBtn = document.getElementById('btnToggleParams');
+      const toggleIcon = document.getElementById('toggleParamsIcon');
+      const toggleText = document.getElementById('toggleParamsText');
+      if (!panel || !toggleBtn) return;
+
+      if (visible) {
+        panel.classList.remove('hidden');
+        toggleBtn.setAttribute('aria-expanded', 'true');
+        toggleBtn.classList.add('bg-sky-500', 'text-slate-950', 'border-sky-400');
+        toggleBtn.classList.remove('bg-slate-800', 'text-sky-300', 'border-sky-500/40');
+        if (toggleIcon) toggleIcon.textContent = '✕';
+        if (toggleText) toggleText.textContent = 'Ocultar parámetros';
+      } else {
+        panel.classList.add('hidden');
+        toggleBtn.setAttribute('aria-expanded', 'false');
+        toggleBtn.classList.remove('bg-sky-500', 'text-slate-950', 'border-sky-400');
+        toggleBtn.classList.add('bg-slate-800', 'text-sky-300', 'border-sky-500/40');
+        if (toggleIcon) toggleIcon.textContent = '☰';
+        if (toggleText) toggleText.textContent = 'Parámetros';
+      }
+    }
+
+    function applyBackgroundShade(shadeVal, persist = true) {
+      const parsed = parseInt(shadeVal, 10);
+      const clamped = Math.max(0, Math.min(100, isNaN(parsed) ? 95 : parsed));
+      currentBgShade = clamped;
+      const lum = Math.round(255 * (1 - clamped / 100));
+      const bgRgb = `rgb(${lum}, ${lum}, ${lum})`;
+      const isLight = lum > 135;
+
+      const viewport = document.getElementById('cadViewport');
+      if (viewport) {
+        viewport.style.setProperty('--cad-bg', bgRgb);
+        viewport.style.setProperty(
+          '--cad-grid-minor',
+          isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(56, 189, 248, 0.08)'
+        );
+        viewport.style.setProperty(
+          '--cad-grid-major',
+          isLight ? 'rgba(15, 23, 42, 0.16)' : 'rgba(56, 189, 248, 0.18)'
+        );
+      }
+
+      const slider = document.getElementById('bgShadeSlider');
+      if (slider) slider.value = String(clamped);
+
+      if (persist) {
+        try {
+          localStorage.setItem(BG_STORAGE_KEY, String(clamped));
+        } catch (e) {}
+      }
+      updatePreview();
+    }
+
+    function getParams() {
+      const p = {};
+      PARAM_KEYS.forEach(key => {
+        const el = document.getElementById(key);
+        const val = el ? parseFloat(el.value) : DEFAULT_VALUES[key];
+        p[key] = isNaN(val) ? DEFAULT_VALUES[key] : val;
+      });
+      return p;
+    }
+
+    function applyParamsToUI(obj) {
+      PARAM_KEYS.forEach(key => {
+        const val = (obj && typeof obj[key] === 'number' && !isNaN(obj[key]))
+          ? obj[key]
+          : DEFAULT_VALUES[key];
+        const numEl = document.getElementById(key);
+        const rngEl = document.getElementById(`${key}-range`);
+        const lblEl = document.getElementById(`val-${key}`);
+        if (numEl) numEl.value = val;
+        if (rngEl) rngEl.value = val;
+        if (lblEl) lblEl.textContent = val;
       });
     }
 
-    function saveSettingsToLocal(silent = false) {
+    function saveSettingsToLocal(showNotice = false) {
       try {
-        const current = getParams();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
-        if (!silent) showSaveBadge('✓ Guardado en navegador');
-      } catch (e) {
-        console.warn('No se pudo guardar en localStorage:', e);
-      }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getParams()));
+        if (showNotice) {
+          flashSavedBadge('✓ Guardado');
+          showToast('Ajustes guardados en el navegador');
+        }
+      } catch (e) {}
     }
 
     function loadSettingsFromLocal() {
@@ -397,464 +522,343 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           applyParamsToUI(parsed);
-          showSaveBadge('✓ Ajustes recuperados');
+          return;
         }
-      } catch (e) {
-        console.warn('Error al leer ajustes guardados:', e);
-      }
+      } catch (e) {}
+      applyParamsToUI(DEFAULT_VALUES);
     }
 
-    // Sincronizar cada input numérico con su slider de rango y autoguardar
-    paramKeys.forEach(key => {
-      const numInput = document.getElementById(key);
-      const rangeInput = document.getElementById(`${key}-range`);
-      const valLabel = document.getElementById(`val-${key}`);
-
-      const sync = (sourceVal) => {
-        const v = parseFloat(sourceVal);
-        if (!isNaN(v)) {
-          if (numInput) numInput.value = v;
-          if (rangeInput) rangeInput.value = v;
-          if (valLabel) valLabel.textContent = v;
-          saveSettingsToLocal(true);
-          updatePreview();
-        }
-      };
-
-      if (numInput) numInput.addEventListener('input', e => sync(e.target.value));
-      if (rangeInput) rangeInput.addEventListener('input', e => sync(e.target.value));
-    });
-
-    // Botón Guardar explícito
-    document.getElementById('btnSaveLocal').addEventListener('click', () => {
-      saveSettingsToLocal(false);
-    });
-
-    // Exportar ajustes a archivo JSON
-    document.getElementById('btnExportJSON').addEventListener('click', () => {
-      const p = getParams();
-      const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'ajustes_carcasa_mando.json';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      showSaveBadge('✓ JSON exportado');
-    });
-
-    // Importar ajustes desde archivo JSON
-    document.getElementById('inputImportJSON').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const data = JSON.parse(ev.target.result);
-          applyParamsToUI(data);
-          saveSettingsToLocal(true);
-          updatePreview();
-          showSaveBadge('✓ JSON cargado');
-        } catch (err) {
-          showSaveBadge('⚠ Archivo inválido');
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = '';
-    });
-
-    // Botón de reinicio
-    document.getElementById('btnReset').addEventListener('click', () => {
-      applyParamsToUI(defaultValues);
-      saveSettingsToLocal(true);
-      updatePreview();
-      showSaveBadge('↺ Valores por defecto');
-    });
-
-    // Botón rápido para centrar la botonera (0 mm)
-    const btnCenterButtons = document.getElementById('btnCenterButtons');
-    if (btnCenterButtons) {
-      btnCenterButtons.addEventListener('click', () => {
-        const numInput = document.getElementById('btnOffsetX');
-        const rangeInput = document.getElementById('btnOffsetX-range');
-        const valLabel = document.getElementById('val-btnOffsetX');
-        if (numInput) numInput.value = 0;
-        if (rangeInput) rangeInput.value = 0;
-        if (valLabel) valLabel.textContent = 0;
-        saveSettingsToLocal(true);
-        updatePreview();
-      });
+    // =========================================================================
+    // MOTOR GEOMÉTRICO PARAMÉTRICO (EXACTO EN MILÍMETROS)
+    // =========================================================================
+    function f(n) {
+      return Number(n).toFixed(2);
     }
 
-    // Botones de cambio de modo de vista
-    document.querySelectorAll('.view-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        currentViewMode = btn.dataset.mode;
-        document.querySelectorAll('.view-btn').forEach(b => {
-          b.classList.remove('bg-sky-500', 'text-slate-950');
-          b.classList.add('text-slate-400');
-        });
-        btn.classList.add('bg-sky-500', 'text-slate-950');
-        btn.classList.remove('text-slate-400');
-        updatePreview();
-      });
-    });
+    function computeGeometry(p) {
+      const w = Math.max(1.2, p.wall);
+      const tol = Math.max(0, p.tol);
 
-    function getParams() {
-      const p = {};
-      paramKeys.forEach(k => {
-        const el = document.getElementById(k);
-        const parsed = el ? parseFloat(el.value) : NaN;
-        p[k] = !isNaN(parsed) ? parsed : defaultValues[k];
-      });
-      return p;
-    }
+      // Cavidad del mando (con tolerancia)
+      const rW = p.remW + tol * 2;
+      const rD = p.remD + tol * 2;
+      const clampedEndD = Math.min(p.remEndD, p.remD);
+      const rEndD = clampedEndD + tol * 2;
 
-    /**
-     * Genera la cavidad interior unificada (Mando con respaldo curvo + 2 Pulsadores pegados a ras + Hueco central para las rótulas).
-     */
-    function buildUnifiedInnerCavityPath(g, p) {
-      const f = n => Number(n).toFixed(3);
+      // Cavidad de cada pulsador (con tolerancia)
+      const bW = p.botW + tol * 2;
+      const bD = p.botD + tol * 2;
 
-      const xRemL = g.remInnerX;
-      const xRemR = g.remInnerX + g.rW;
-      const yFront = g.remFrontY;
-      const yEndTop = yFront - g.rEndD;
-      const yApexTop = yFront - g.rD;
+      // Coordenadas locales X (0 = centro del mando)
+      const remInL = -rW / 2;
+      const remInR = rW / 2;
+      const remOutL = remInL - w;
+      const remOutR = remInR + w;
 
-      const rCorner = Math.min(p.remR, g.rEndD * 0.45);
-      const xCurveL = xRemL + rCorner;
-      const xCurveR = xRemR - rCorner;
-      const yCurveStart = yEndTop;
-      const ctrlY = 2 * yApexTop - yCurveStart;
+      const btnCenterLocalX = p.btnOffsetX;
+      const leftActLocalX = btnCenterLocalX - p.btnSpan / 2;
+      const rightActLocalX = btnCenterLocalX + p.btnSpan / 2;
 
-      const rB = Math.min(p.botR, g.bW * 0.4, g.bD * 0.4);
+      // Pulsador izquierdo: su costado interior (derecho) queda a armOffset a la izq del botón <
+      const lBotInR = leftActLocalX - p.armOffset;
+      const lBotInL = lBotInR - bW;
+      const lBotOutL = lBotInL - w;
+      const lBotOutR = lBotInR + w;
 
-      const xBotL_L = g.leftBotX;
-      const xBotL_R = g.leftBotX + g.bW;
-      const xBotR_L = g.rightBotX;
-      const xBotR_R = g.rightBotX + g.bW;
-      const yBotTop = g.botsTopY;
-      const yBotBot = g.botsBotY;
+      // Pulsador derecho: su costado interior (izquierdo) queda a armOffset a la der del botón >
+      const rBotInL = rightActLocalX + p.armOffset;
+      const rBotInR = rBotInL + bW;
+      const rBotOutL = rBotInL - w;
+      const rBotOutR = rBotInR + w;
 
-      const yArmSlotBottom = yBotTop + Math.min(g.bD - 4, Math.max(8, p.armSlotD));
+      // Límites X globales para desplazar el origen a X = 0
+      const minLocalX = Math.min(remOutL, lBotOutL);
+      const maxLocalX = Math.max(remOutR, rBotOutR);
+      const totalW = maxLocalX - minLocalX;
+      const shiftX = -minLocalX;
 
-      if (p.gapY <= 0.05) {
-        return [
-          `M ${f(xCurveL)} ${f(yCurveStart)}`,
-          `Q ${f(g.remCenterX)} ${f(ctrlY)} ${f(xCurveR)} ${f(yCurveStart)}`,
-          `A ${f(rCorner)} ${f(rCorner)} 0 0 1 ${f(xRemR)} ${f(yCurveStart + rCorner)}`,
-          `V ${f(yFront)}`,
-          `H ${f(xBotR_R)}`,
-          `V ${f(yBotBot - rB)}`,
-          `A ${f(rB)} ${f(rB)} 0 0 1 ${f(xBotR_R - rB)} ${f(yBotBot)}`,
-          `H ${f(xBotR_L + rB)}`,
-          `A ${f(rB)} ${f(rB)} 0 0 1 ${f(xBotR_L)} ${f(yBotBot - rB)}`,
-          `V ${f(yArmSlotBottom)}`,
-          `H ${f(xBotL_R)}`,
-          `V ${f(yBotBot - rB)}`,
-          `A ${f(rB)} ${f(rB)} 0 0 1 ${f(xBotL_R - rB)} ${f(yBotBot)}`,
-          `H ${f(xBotL_L + rB)}`,
-          `A ${f(rB)} ${f(rB)} 0 0 1 ${f(xBotL_L)} ${f(yBotBot - rB)}`,
-          `V ${f(yFront)}`,
-          `H ${f(xRemL)}`,
-          `V ${f(yCurveStart + rCorner)}`,
-          `A ${f(rCorner)} ${f(rCorner)} 0 0 1 ${f(xCurveL)} ${f(yCurveStart)}`,
-          `Z`
-        ].join(' ');
-      } else {
-        const remCavity = [
-          `M ${f(xCurveL)} ${f(yCurveStart)}`,
-          `Q ${f(g.remCenterX)} ${f(ctrlY)} ${f(xCurveR)} ${f(yCurveStart)}`,
-          `A ${f(rCorner)} ${f(rCorner)} 0 0 1 ${f(xRemR)} ${f(yCurveStart + rCorner)}`,
-          `V ${f(yFront)}`,
-          `H ${f(xBotR_L)}`,
-          `V ${f(yArmSlotBottom)}`,
-          `H ${f(xBotL_R)}`,
-          `V ${f(yFront)}`,
-          `H ${f(xRemL)}`,
-          `V ${f(yCurveStart + rCorner)}`,
-          `A ${f(rCorner)} ${f(rCorner)} 0 0 1 ${f(xCurveL)} ${f(yCurveStart)}`,
-          `Z`
-        ].join(' ');
+      // Coordenadas Y globales (0 = ápice superior exterior de la curva del mando)
+      const yApexOut = 0;
+      const yApexIn = w;
+      const yFrontIn = yApexIn + rD;
+      const yFrontOut = yFrontIn + w;
 
-        const rectBot = (x, y, w, h, r) => [
-          `M ${f(x + r)} ${f(y)}`,
-          `H ${f(x + w - r)}`,
-          `A ${f(r)} ${f(r)} 0 0 1 ${f(x + w)} ${f(y + r)}`,
-          `V ${f(y + h - r)}`,
-          `A ${f(r)} ${f(r)} 0 0 1 ${f(x + w - r)} ${f(y + h)}`,
-          `H ${f(x + r)}`,
-          `A ${f(r)} ${f(r)} 0 0 1 ${f(x)} ${f(y + h - r)}`,
-          `V ${f(y + r)}`,
-          `A ${f(r)} ${f(r)} 0 0 1 ${f(x + r)} ${f(y)}`,
-          `Z`
-        ].join(' ');
+      const yEndIn = yFrontIn - rEndD;
+      const yEndOut = yEndIn - w;
 
-        return [
-          remCavity,
-          rectBot(xBotL_L, yBotTop, g.bW, g.bD, rB),
-          rectBot(xBotR_L, yBotTop, g.bW, g.bD, rB)
-        ].join(' ');
-      }
-    }
+      // Puntos de control de curvas cuadráticas para que el vértice en t=0.5 pase exactamente por yApex
+      const cyIn = 2 * yApexIn - yEndIn;
+      const cyOut = 2 * yApexOut - yEndOut;
 
-    /**
-     * Genera el perímetro exterior envolvente acompañando la curvatura trasera del mando.
-     */
-    function buildOuterContourPath(g, p) {
-      const f = n => Number(n).toFixed(3);
-      const w = g.w;
-
-      const xL = g.remOuterX;
-      const xR = g.remOuterX + g.remOuterW;
-
-      const yFrontOuter = g.remFrontY + w;
-      const yEndTopOuter = (g.remFrontY - g.rEndD) - w;
-      const yApexTopOuter = 0;
-
-      const rCornerOuter = Math.min(p.remR + w, (g.rEndD + w * 2) * 0.45);
-      const xCurveL = xL + rCornerOuter;
-      const xCurveR = xR - rCornerOuter;
-      const ctrlYOuter = 2 * yApexTopOuter - yEndTopOuter;
-
-      const xBotL_Out = g.lBotOuterX;
-      const xBotL_In = g.lBotOuterX + g.botOuterW;
-      const xBotR_In = g.rBotOuterX;
-      const xBotR_Out = g.rBotOuterX + g.botOuterW;
-      const yBotBottom = g.totalH;
-
-      const rBOuter = Math.min(p.botR + w, g.botOuterW * 0.45);
-
-      const yArmSlotBottom = g.botsTopY + Math.min(g.bD - 4, Math.max(8, p.armSlotD));
-      const bridgeBotY = Math.min(yBotBottom - 3, yArmSlotBottom + w * 1.6);
-
-      return [
-        `M ${f(xCurveL)} ${f(yEndTopOuter)}`,
-        `Q ${f(g.remCenterX)} ${f(ctrlYOuter)} ${f(xCurveR)} ${f(yEndTopOuter)}`,
-        `A ${f(rCornerOuter)} ${f(rCornerOuter)} 0 0 1 ${f(xR)} ${f(yEndTopOuter + rCornerOuter)}`,
-        `V ${f(yFrontOuter)}`,
-        `H ${f(xBotR_Out)}`,
-        `V ${f(yBotBottom - rBOuter)}`,
-        `A ${f(rBOuter)} ${f(rBOuter)} 0 0 1 ${f(xBotR_Out - rBOuter)} ${f(yBotBottom)}`,
-        `H ${f(xBotR_In + rBOuter)}`,
-        `A ${f(rBOuter)} ${f(rBOuter)} 0 0 1 ${f(xBotR_In)} ${f(yBotBottom - rBOuter)}`,
-        `V ${f(bridgeBotY)}`,
-        `H ${f(xBotL_In)}`,
-        `V ${f(yBotBottom - rBOuter)}`,
-        `A ${f(rBOuter)} ${f(rBOuter)} 0 0 1 ${f(xBotL_In - rBOuter)} ${f(yBotBottom)}`,
-        `H ${f(xBotL_Out + rBOuter)}`,
-        `A ${f(rBOuter)} ${f(rBOuter)} 0 0 1 ${f(xBotL_Out)} ${f(yBotBottom - rBOuter)}`,
-        `V ${f(yFrontOuter)}`,
-        `H ${f(xL)}`,
-        `V ${f(yEndTopOuter + rCornerOuter)}`,
-        `A ${f(rCornerOuter)} ${f(rCornerOuter)} 0 0 1 ${f(xCurveL)} ${f(yEndTopOuter)}`,
-        `Z`
-      ].join(' ');
-    }
-
-    function calculateGeometry(p) {
-      const rW = p.remW + p.tol * 2;
-      const rD = p.remD + p.tol * 2;
-      const clampedEndD = Math.min(p.remD, p.remEndD);
-      const rEndD = clampedEndD + p.tol * 2;
-
-      const bW = p.botW + p.tol * 2;
-      const bD = p.botD + p.tol * 2;
-      const w = p.wall;
-
-      // En coordenadas locales donde X=0 es el centro del mando:
-      const btnCenterRelX = p.btnOffsetX || 0;
-      const leftActionRelX = btnCenterRelX - p.btnSpan / 2;
-      const rightActionRelX = btnCenterRelX + p.btnSpan / 2;
-
-      const leftBotRightEdge = leftActionRelX - p.armOffset;
-      const leftBotRelX = leftBotRightEdge - bW;
-
-      const rightBotLeftEdge = rightActionRelX + p.armOffset;
-      const rightBotRelX = rightBotLeftEdge;
-
-      // Límites exteriores considerando que los pulsadores pueden sobresalir si los botones están muy cerca de un extremo
-      const minX = Math.min(-rW / 2 - w, leftBotRelX - w);
-      const maxX = Math.max(rW / 2 + w, rightBotRelX + bW + w);
-      const totalW = maxX - minX;
-
-      // Desplazamiento del origen para que toda la pieza quede en coordenadas positivas [0 .. totalW]
-      const originX = -minX;
-      const remCenterX = originX;
-      const btnCenterX = originX + btnCenterRelX;
-
-      const remTopApexY = w;
-      const remFrontY = remTopApexY + rD;
-      const botsTopY = remFrontY + p.gapY;
+      // Posición Y de los pulsadores (a ras cuando gapY = 0)
+      const botsTopY = yFrontIn + p.gapY;
       const botsBotY = botsTopY + bD;
       const totalH = botsBotY + w;
 
-      const cx = totalW / 2;
+      // Fondo del hueco central para las rótulas esféricas (garantizando pared guía lateral mínima de 4 mm)
+      const maxSlotY = botsBotY - Math.max(4, w);
+      const ySlotBot = Math.min(botsTopY + p.armSlotD, maxSlotY);
+      const yBridgeOut = Math.min(totalH, ySlotBot + Math.max(w * 1.4, 4.5));
 
-      // Asegurar que la envolvente superior del mando cubra siempre el anclaje de ambos pulsadores
-      const remOuterLeftX = Math.min(remCenterX - rW / 2 - w, originX + leftBotRelX - w);
-      const remOuterRightX = Math.max(remCenterX + rW / 2 + w, originX + rightBotRelX + bW + w);
-      const remOuterX = remOuterLeftX;
-      const remOuterW = remOuterRightX - remOuterLeftX;
-      const remOuterH = rD + w * 2;
-
-      const remInnerX = remCenterX - rW / 2;
-
-      const lBotOuterX = originX + leftBotRelX - w;
-      const rBotOuterX = originX + rightBotRelX - w;
-      const botOuterW = bW + w * 2;
-      const botOuterH = bD + w * 2;
-
-      return {
-        totalW, totalH, cx,
-        remCenterX, btnCenterX,
-        rW, rD, rEndD, clampedEndD,
-        bW, bD, w,
-        remOuterX, remOuterW, remOuterH,
-        remInnerX, remTopApexY, remFrontY,
+      // Desplazar todas las X al sistema SVG positivo [0 .. totalW]
+      const g = {
+        w, tol, clampedEndD,
+        rW, rD, rEndD, bW, bD,
+        totalW, totalH,
+        cx: totalW / 2,
+        remCenterX: shiftX,
+        remInL: remInL + shiftX,
+        remInR: remInR + shiftX,
+        remOutL: remOutL + shiftX,
+        remOutR: remOutR + shiftX,
+        btnCenterX: btnCenterLocalX + shiftX,
+        leftActionX: leftActLocalX + shiftX,
+        rightActionX: rightActLocalX + shiftX,
+        lBotInL: lBotInL + shiftX,
+        lBotInR: lBotInR + shiftX,
+        lBotOutL: lBotOutL + shiftX,
+        lBotOutR: lBotOutR + shiftX,
+        rBotInL: rBotInL + shiftX,
+        rBotInR: rBotInR + shiftX,
+        rBotOutL: rBotOutL + shiftX,
+        rBotOutR: rBotOutR + shiftX,
+        yApexOut, yApexIn,
+        yEndOut, yEndIn,
+        cyOut, cyIn,
+        yFrontIn, yFrontOut,
         botsTopY, botsBotY,
-        lBotOuterX, rBotOuterX, botOuterW, botOuterH,
-        leftBotX: originX + leftBotRelX,
-        rightBotX: originX + rightBotRelX,
-        leftActionX: originX + leftActionRelX,
-        rightActionX: originX + rightActionRelX
+        ySlotBot, yBridgeOut
       };
-    }
 
-    function generateSVG(p, mode = 'guides', forExport = false) {
-      const g = calculateGeometry(p);
-      const outerPath = buildOuterContourPath(g, p);
-      const innerCavityPath = buildUnifiedInnerCavityPath(g, p);
-      const compoundWallsPath = `${outerPath} ${innerCavityPath}`;
+      // =======================================================================
+      // 1. CONTORNO EXTERIOR DE LA CARCASA (SILUETA BASE Y PARED EXTERIOR)
+      // =======================================================================
+      const rOutBot = Math.min(p.botR + w, bW / 2, bD / 2);
+      const hasCenterCut = (g.rBotOutL - g.lBotOutR) > 3 && (g.totalH - g.yBridgeOut) > 1.5;
 
-      if (forExport) {
-        const finalPath = mode === 'base' ? outerPath : compoundWallsPath;
-        return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${g.totalW.toFixed(3)}mm" height="${g.totalH.toFixed(3)}mm" viewBox="0 0 ${g.totalW.toFixed(3)} ${g.totalH.toFixed(3)}">
-  <path d="${finalPath}" fill="#000000" fill-rule="evenodd" stroke="none" />
-</svg>`;
+      let outer = [];
+      // Empezar en la esquina superior izquierda exterior del mando y trazar arco trasero hacia la derecha
+      outer.push(`M ${f(g.remOutL)} ${f(g.yEndOut)}`);
+      outer.push(`Q ${f(g.remCenterX)} ${f(g.cyOut)} ${f(g.remOutR)} ${f(g.yEndOut)}`);
+
+      // Lateral derecho: transición entre el mando y el pulsador derecho
+      if (g.rBotOutR < g.remOutR - 0.5) {
+        outer.push(`L ${f(g.remOutR)} ${f(g.yFrontOut)}`);
+        outer.push(`L ${f(g.rBotOutR)} ${f(g.yFrontOut)}`);
+      } else {
+        const rightWallX = Math.max(g.remOutR, g.rBotOutR);
+        outer.push(`L ${f(g.remOutR)} ${f(g.yFrontIn)}`);
+        outer.push(`L ${f(rightWallX)} ${f(g.yFrontIn)}`);
       }
 
-      const pad = 22;
+      // Bajar por el costado exterior del pulsador derecho con esquina inferior redondeada
+      const rightOuterX = g.rBotOutR;
+      outer.push(`L ${f(rightOuterX)} ${f(g.totalH - rOutBot)}`);
+      outer.push(`Q ${f(rightOuterX)} ${f(g.totalH)} ${f(rightOuterX - rOutBot)} ${f(g.totalH)}`);
+
+      // Parte inferior (con rebaje central opcional entre ambos pulsadores para ahorrar material)
+      if (hasCenterCut) {
+        const rInnerBridge = Math.min(2.5, (g.rBotOutL - g.lBotOutR) / 4);
+        outer.push(`L ${f(g.rBotOutL + rInnerBridge)} ${f(g.totalH)}`);
+        outer.push(`Q ${f(g.rBotOutL)} ${f(g.totalH)} ${f(g.rBotOutL)} ${f(g.totalH - rInnerBridge)}`);
+        outer.push(`L ${f(g.rBotOutL)} ${f(g.yBridgeOut)}`);
+        outer.push(`L ${f(g.lBotOutR)} ${f(g.yBridgeOut)}`);
+        outer.push(`L ${f(g.lBotOutR)} ${f(g.totalH - rInnerBridge)}`);
+        outer.push(`Q ${f(g.lBotOutR)} ${f(g.totalH)} ${f(g.lBotOutR - rInnerBridge)} ${f(g.totalH)}`);
+      }
+
+      // Esquina inferior izquierda exterior del pulsador izquierdo
+      const leftOuterX = g.lBotOutL;
+      outer.push(`L ${f(leftOuterX + rOutBot)} ${f(g.totalH)}`);
+      outer.push(`Q ${f(leftOuterX)} ${f(g.totalH)} ${f(leftOuterX)} ${f(g.totalH - rOutBot)}`);
+
+      // Lateral izquierdo: transición entre pulsador izquierdo y mando
+      if (g.lBotOutL > g.remOutL + 0.5) {
+        outer.push(`L ${f(leftOuterX)} ${f(g.yFrontOut)}`);
+        outer.push(`L ${f(g.remOutL)} ${f(g.yFrontOut)}`);
+      } else {
+        outer.push(`L ${f(leftOuterX)} ${f(g.yFrontIn)}`);
+        outer.push(`L ${f(g.remOutL)} ${f(g.yFrontIn)}`);
+      }
+
+      outer.push(`L ${f(g.remOutL)} ${f(g.yEndOut)} Z`);
+      const outerPath = outer.join(' ');
+
+      // =======================================================================
+      // 2. CAVIDAD INTERIOR CONTINUA (MANDO + PULSADORES A RAS + VENTANA RÓTULAS)
+      // =======================================================================
+      const rInBot = Math.min(p.botR, bW / 2 - 0.5, bD / 2 - 0.5);
+      const rInRem = Math.min(p.remR, rEndD / 2 - 0.5);
+
+      let inner = [];
+      // Empezar en la esquina superior izquierda interior del mando y trazar arco trasero
+      inner.push(`M ${f(g.remInL)} ${f(g.yEndIn + rInRem)}`);
+      if (rInRem > 0.2) {
+        inner.push(`Q ${f(g.remInL)} ${f(g.yEndIn)} ${f(g.remInL + rInRem)} ${f(g.yEndIn)}`);
+      }
+      inner.push(`Q ${f(g.remCenterX)} ${f(g.cyIn)} ${f(g.remInR - rInRem)} ${f(g.yEndIn)}`);
+      if (rInRem > 0.2) {
+        inner.push(`Q ${f(g.remInR)} ${f(g.yEndIn)} ${f(g.remInR)} ${f(g.yEndIn + rInRem)}`);
+      }
+
+      // Pared interior derecha del mando hasta su frente plano
+      inner.push(`L ${f(g.remInR)} ${f(g.yFrontIn)}`);
+
+      // Labio frontal derecho (sujeta el mando) -> entrada al cajetín del pulsador derecho
+      inner.push(`L ${f(g.rBotInR)} ${f(g.yFrontIn)}`);
+
+      // Cavidad del pulsador derecho
+      inner.push(`L ${f(g.rBotInR)} ${f(g.botsBotY - rInBot)}`);
+      inner.push(`Q ${f(g.rBotInR)} ${f(g.botsBotY)} ${f(g.rBotInR - rInBot)} ${f(g.botsBotY)}`);
+      inner.push(`L ${f(g.rBotInL + rInBot)} ${f(g.botsBotY)}`);
+      inner.push(`Q ${f(g.rBotInL)} ${f(g.botsBotY)} ${f(g.rBotInL)} ${f(g.botsBotY - rInBot)}`);
+
+      // Pared guía interior derecha -> paso libre central para las rótulas y botones
+      inner.push(`L ${f(g.rBotInL)} ${f(g.ySlotBot)}`);
+      inner.push(`L ${f(g.lBotInR)} ${f(g.ySlotBot)}`);
+
+      // Cavidad del pulsador izquierdo
+      inner.push(`L ${f(g.lBotInR)} ${f(g.botsBotY - rInBot)}`);
+      inner.push(`Q ${f(g.lBotInR)} ${f(g.botsBotY)} ${f(g.lBotInR - rInBot)} ${f(g.botsBotY)}`);
+      inner.push(`L ${f(g.lBotInL + rInBot)} ${f(g.botsBotY)}`);
+      inner.push(`Q ${f(g.lBotInL)} ${f(g.botsBotY)} ${f(g.lBotInL)} ${f(g.botsBotY - rInBot)}`);
+
+      // Subir por el lateral izquierdo del pulsador izquierdo -> labio frontal izquierdo del mando
+      inner.push(`L ${f(g.lBotInL)} ${f(g.yFrontIn)}`);
+      inner.push(`L ${f(g.remInL)} ${f(g.yFrontIn)}`);
+      inner.push(`L ${f(g.remInL)} ${f(g.yEndIn + rInRem)} Z`);
+
+      const innerPath = inner.join(' ');
+      const compoundWallsPath = `${outerPath} ${innerPath}`;
+
+      return { g, outerPath, innerPath, compoundWallsPath };
+    }
+
+    // =========================================================================
+    // GENERACIÓN DE SVG (VISTA PREVIA INTERACTIVA Y EXPORTACIÓN 1:1 mm)
+    // =========================================================================
+    function buildPreviewSVG(p, mode) {
+      const { g, outerPath, compoundWallsPath } = computeGeometry(p);
+      const pad = 18;
       const vbW = g.totalW + pad * 2;
       const vbH = g.totalH + pad * 2;
-      const scalePx = 4.2;
+      const scalePx = 3.6;
 
       const activePath = mode === 'base' ? outerPath : compoundWallsPath;
       const fillColor = mode === 'base' ? '#0284c7' : '#38bdf8';
 
+      // Adaptar colores de guías y cotas al tono de fondo (0=blanco .. 100=negro)
+      const bgLum = Math.round(255 * (1 - currentBgShade / 100));
+      const isLightBg = bgLum > 135;
+      const dimAccent = isLightBg ? '#0369a1' : '#38bdf8';
+      const dimText = isLightBg ? '#0c4a6e' : '#7dd3fc';
+      const guideTitleColor = isLightBg ? '#0f172a' : '#e2e8f0';
+      const guideRemoteFill = isLightBg ? 'rgba(15, 23, 42, 0.08)' : 'rgba(241, 245, 249, 0.12)';
+      const guideRemoteStroke = isLightBg ? '#475569' : '#94a3b8';
+      const guideBotText = isLightBg ? '#065f46' : '#6ee7b7';
+      const guideSpanText = isLightBg ? '#be123c' : '#fda4af';
+      const wallStroke = isLightBg ? '#0284c7' : '#bae6fd';
+
       let guidesMarkup = '';
       if (mode === 'guides') {
-        const f = n => Number(n).toFixed(2);
-        const btnY = g.remFrontY;
-        const armBallY = g.botsTopY + 6.2;
-
-        const xRemRealL = g.remInnerX + p.tol;
-        const xRemRealR = xRemRealL + p.remW;
-        const yFrontReal = g.remFrontY - p.tol * 0.2;
-        const yEndReal = yFrontReal - g.clampedEndD;
+        const xRemRealL = g.remInL + p.tol;
+        const xRemRealR = g.remInR - p.tol;
+        const yFrontReal = g.yFrontIn;
         const yApexReal = yFrontReal - p.remD;
-        const rReal = Math.min(p.remR, g.clampedEndD * 0.45);
-        const ctrlYReal = 2 * yApexReal - yEndReal;
+        const yEndReal = yFrontReal - g.clampedEndD;
+        const cyReal = 2 * yApexReal - yEndReal;
+        const btnY = yFrontReal;
+        const armBallY = g.botsTopY + Math.min(7.5, p.armSlotD * 0.48);
+        const distFromLeftEdge = (p.remW / 2 + p.btnOffsetX).toFixed(1);
 
-        const remoteGuidePath = [
-          `M ${f(xRemRealL + rReal)} ${f(yEndReal)}`,
-          `Q ${f(g.remCenterX)} ${f(ctrlYReal)} ${f(xRemRealR - rReal)} ${f(yEndReal)}`,
-          `A ${f(rReal)} ${f(rReal)} 0 0 1 ${f(xRemRealR)} ${f(yEndReal + rReal)}`,
-          `V ${f(yFrontReal)}`,
-          `H ${f(xRemRealL)}`,
-          `V ${f(yEndReal + rReal)}`,
-          `A ${f(rReal)} ${f(rReal)} 0 0 1 ${f(xRemRealL + rReal)} ${f(yEndReal)}`,
-          `Z`
-        ].join(' ');
-
-        const distFromLeftEdge = (p.remW / 2 + (p.btnOffsetX || 0)).toFixed(1);
+        const remoteGuidePath =
+          `M ${f(xRemRealL)} ${f(yEndReal)} ` +
+          `Q ${f(g.remCenterX)} ${f(cyReal)} ${f(xRemRealR)} ${f(yEndReal)} ` +
+          `L ${f(xRemRealR)} ${f(yFrontReal)} ` +
+          `L ${f(xRemRealL)} ${f(yFrontReal)} Z`;
 
         guidesMarkup = `
           <!-- Silueta Curvada del Mando a Distancia -->
           <path d="${remoteGuidePath}"
-                fill="rgba(241, 245, 249, 0.10)" stroke="#94a3b8" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${g.remCenterX.toFixed(2)}" y="${(yFrontReal - p.remD * 0.52).toFixed(2)}"
-                fill="#e2e8f0" font-size="3.1" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            MANDO CURVO (Centro: ${p.remD} mm | Puntas: ${g.clampedEndD} mm)
+                fill="${guideRemoteFill}" stroke="${guideRemoteStroke}" stroke-width="0.45" stroke-dasharray="2,1.5" />
+          <text x="${f(g.remCenterX)}" y="${f(yFrontReal - p.remD * 0.56)}"
+                fill="${guideTitleColor}" font-size="3.0" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
+            MANDO CURVO (${p.remD} mm centro | ${g.clampedEndD} mm puntas)
           </text>
 
           <!-- Eje central del mando vs Eje del grupo de botones -->
-          <line x1="${g.remCenterX.toFixed(2)}" y1="${(yApexReal - 2).toFixed(2)}" x2="${g.remCenterX.toFixed(2)}" y2="${(btnY + 2).toFixed(2)}"
+          <line x1="${f(g.remCenterX)}" y1="${f(yApexReal - 2)}" x2="${f(g.remCenterX)}" y2="${f(btnY + 2)}"
                 stroke="#64748b" stroke-width="0.35" stroke-dasharray="1.5,1.5" />
-          <line x1="${g.btnCenterX.toFixed(2)}" y1="${(btnY - 12).toFixed(2)}" x2="${g.btnCenterX.toFixed(2)}" y2="${(g.botsBotY + 2).toFixed(2)}"
+          <line x1="${f(g.btnCenterX)}" y1="${f(btnY - 12)}" x2="${f(g.btnCenterX)}" y2="${f(g.botsBotY + 2)}"
                 stroke="#fb7185" stroke-width="0.4" stroke-dasharray="2,1.5" />
 
-          <!-- Cota desde el extremo izquierdo del mando hasta el centro de la botonera -->
-          <g stroke="#38bdf8" stroke-width="0.4" opacity="0.9">
-            <line x1="${xRemRealL.toFixed(2)}" y1="${(btnY - 10.5).toFixed(2)}" x2="${g.btnCenterX.toFixed(2)}" y2="${(btnY - 10.5).toFixed(2)}" stroke-dasharray="1.5,1" />
-            <line x1="${xRemRealL.toFixed(2)}" y1="${(btnY - 12.2).toFixed(2)}" x2="${xRemRealL.toFixed(2)}" y2="${(btnY - 8.8).toFixed(2)}" />
-            <line x1="${g.btnCenterX.toFixed(2)}" y1="${(btnY - 12.2).toFixed(2)}" x2="${g.btnCenterX.toFixed(2)}" y2="${(btnY - 8.8).toFixed(2)}" />
+          <!-- Cota desde extremo izquierdo del mando al centro del botón Stop -->
+          <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.95">
+            <line x1="${f(xRemRealL)}" y1="${f(btnY - 10.5)}" x2="${f(g.btnCenterX)}" y2="${f(btnY - 10.5)}" stroke-dasharray="1.5,1" />
+            <line x1="${f(xRemRealL)}" y1="${f(btnY - 12.2)}" x2="${f(xRemRealL)}" y2="${f(btnY - 8.8)}" />
+            <line x1="${f(g.btnCenterX)}" y1="${f(btnY - 12.2)}" x2="${f(g.btnCenterX)}" y2="${f(btnY - 8.8)}" />
           </g>
-          <text x="${((xRemRealL + g.btnCenterX) / 2).toFixed(2)}" y="${(btnY - 11.8).toFixed(2)}"
-                fill="#7dd3fc" font-size="2.7" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
+          <text x="${f((xRemRealL + g.btnCenterX) / 2)}" y="${f(btnY - 11.8)}"
+                fill="${dimText}" font-size="2.7" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
             Desde izq: ${distFromLeftEdge} mm
           </text>
 
           <!-- Botones del mando en su cara plana: (<) (Stop) (>) -->
           <g fill="#1e293b" stroke="#cbd5e1" stroke-width="0.45">
-            <rect x="${(g.leftActionX - 5.5).toFixed(2)}" y="${(btnY - 2.8).toFixed(2)}" width="11" height="2.8" rx="0.5" />
-            <rect x="${(g.btnCenterX - 4.8).toFixed(2)}" y="${(btnY - 2.8).toFixed(2)}" width="9.6" height="2.8" rx="0.5" />
-            <rect x="${(g.rightActionX - 5.5).toFixed(2)}" y="${(btnY - 2.8).toFixed(2)}" width="11" height="2.8" rx="0.5" />
+            <rect x="${f(g.leftActionX - 5.5)}" y="${f(btnY - 2.8)}" width="11" height="2.8" rx="0.5" />
+            <rect x="${f(g.btnCenterX - 4.8)}" y="${f(btnY - 2.8)}" width="9.6" height="2.8" rx="0.5" />
+            <rect x="${f(g.rightActionX - 5.5)}" y="${f(btnY - 2.8)}" width="11" height="2.8" rx="0.5" />
           </g>
-          <text x="${g.leftActionX.toFixed(2)}" y="${(btnY - 0.7).toFixed(2)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&lt;</text>
-          <rect x="${(g.btnCenterX - 0.9).toFixed(2)}" y="${(btnY - 2.1).toFixed(2)}" width="1.8" height="1.4" fill="none" stroke="#f8fafc" stroke-width="0.35" />
-          <text x="${g.rightActionX.toFixed(2)}" y="${(btnY - 0.7).toFixed(2)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&gt;</text>
+          <text x="${f(g.leftActionX)}" y="${f(btnY - 0.7)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&lt;</text>
+          <rect x="${f(g.btnCenterX - 0.9)}" y="${f(btnY - 2.1)}" width="1.8" height="1.4" fill="none" stroke="#f8fafc" stroke-width="0.35" />
+          <text x="${f(g.rightActionX)}" y="${f(btnY - 0.7)}" fill="#f8fafc" font-size="2.4" text-anchor="middle" font-weight="bold">&gt;</text>
 
-          <!-- Siluetas de los dos Pulsadores Domóticos pegados a ras del mando -->
-          <rect x="${(g.leftBotX + p.tol).toFixed(2)}" y="${g.botsTopY.toFixed(2)}"
-                width="${p.botW.toFixed(2)}" height="${p.botD.toFixed(2)}" rx="${(p.botR * 0.5).toFixed(2)}"
-                fill="rgba(16, 185, 129, 0.14)" stroke="#34d399" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${(g.leftBotX + g.bW / 2).toFixed(2)}" y="${(g.botsTopY + g.bD / 2 + 1).toFixed(2)}"
-                fill="#6ee7b7" font-size="2.9" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            PULSADOR IZQ (A RAS)
+          <!-- Siluetas de los dos Pulsadores Domóticos -->
+          <rect x="${f(g.lBotInL + p.tol)}" y="${f(g.botsTopY)}"
+                width="${f(p.botW)}" height="${f(p.botD)}" rx="${f(p.botR * 0.5)}"
+                fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.45" stroke-dasharray="2,1.5" />
+          <text x="${f(g.lBotInL + g.bW / 2)}" y="${f(g.botsTopY + g.bD / 2 + 1)}"
+                fill="${guideBotText}" font-size="2.7" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
+            PULSADOR IZQ
           </text>
 
-          <rect x="${(g.rightBotX + p.tol).toFixed(2)}" y="${g.botsTopY.toFixed(2)}"
-                width="${p.botW.toFixed(2)}" height="${p.botD.toFixed(2)}" rx="${(p.botR * 0.5).toFixed(2)}"
-                fill="rgba(16, 185, 129, 0.14)" stroke="#34d399" stroke-width="0.45" stroke-dasharray="2,1.5" />
-          <text x="${(g.rightBotX + g.bW / 2).toFixed(2)}" y="${(g.botsTopY + g.bD / 2 + 1).toFixed(2)}"
-                fill="#6ee7b7" font-size="2.9" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
-            PULSADOR DER (A RAS)
+          <rect x="${f(g.rBotInL + p.tol)}" y="${f(g.botsTopY)}"
+                width="${f(p.botW)}" height="${f(p.botD)}" rx="${f(p.botR * 0.5)}"
+                fill="rgba(16, 185, 129, 0.16)" stroke="#10b981" stroke-width="0.45" stroke-dasharray="2,1.5" />
+          <text x="${f(g.rBotInL + g.bW / 2)}" y="${f(g.botsTopY + g.bD / 2 + 1)}"
+                fill="${guideBotText}" font-size="2.7" font-family="Inter, sans-serif" text-anchor="middle" font-weight="600">
+            PULSADOR DER
           </text>
 
-          <!-- Brazo Extensor Izquierdo con Rótula Esférica y Émbolo de Recorrido Corto -->
+          <!-- Brazo Extensor Izquierdo con Rótula Esférica -->
           <g>
-            <rect x="${(g.leftBotX + g.bW - 0.5).toFixed(2)}" y="${(armBallY - 1.8).toFixed(2)}"
-                  width="${(g.leftActionX - (g.leftBotX + g.bW) + 0.5).toFixed(2)}" height="3.6" fill="#e2e8f0" />
-            <circle cx="${g.leftActionX.toFixed(2)}" cy="${armBallY.toFixed(2)}" r="3.8" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
-            <rect x="${(g.leftActionX - 1.2).toFixed(2)}" y="${(btnY + 0.2).toFixed(2)}"
-                  width="2.4" height="${(armBallY - btnY - 1.5).toFixed(2)}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
-            <rect x="${(g.leftActionX - 3.4).toFixed(2)}" y="${(btnY).toFixed(2)}"
-                  width="6.8" height="1.7" rx="0.5" fill="#f43f5e" />
+            <rect x="${f(g.lBotInR - 0.5)}" y="${f(armBallY - 1.6)}"
+                  width="${f(Math.max(1, g.leftActionX - g.lBotInR + 0.5))}" height="3.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.25" />
+            <circle cx="${f(g.leftActionX)}" cy="${f(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
+            <rect x="${f(g.leftActionX - 1.1)}" y="${f(btnY + 0.2)}"
+                  width="2.2" height="${f(Math.max(1, armBallY - btnY - 1.2))}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
+            <rect x="${f(g.leftActionX - 3.2)}" y="${f(btnY)}"
+                  width="6.4" height="1.6" rx="0.5" fill="#f43f5e" />
           </g>
 
-          <!-- Brazo Extensor Derecho con Rótula Esférica y Émbolo de Recorrido Corto -->
+          <!-- Brazo Extensor Derecho con Rótula Esférica -->
           <g>
-            <rect x="${g.rightActionX.toFixed(2)}" y="${(armBallY - 1.8).toFixed(2)}"
-                  width="${(g.rightBotX - g.rightActionX + 0.5).toFixed(2)}" height="3.6" fill="#e2e8f0" />
-            <circle cx="${g.rightActionX.toFixed(2)}" cy="${armBallY.toFixed(2)}" r="3.8" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
-            <rect x="${(g.rightActionX - 1.2).toFixed(2)}" y="${(btnY + 0.2).toFixed(2)}"
-                  width="2.4" height="${(armBallY - btnY - 1.5).toFixed(2)}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
-            <rect x="${(g.rightActionX - 3.4).toFixed(2)}" y="${(btnY).toFixed(2)}"
-                  width="6.8" height="1.7" rx="0.5" fill="#f43f5e" />
+            <rect x="${f(g.rightActionX)}" y="${f(armBallY - 1.6)}"
+                  width="${f(Math.max(1, g.rBotInL - g.rightActionX + 0.5))}" height="3.2" fill="#e2e8f0" stroke="#94a3b8" stroke-width="0.25" />
+            <circle cx="${f(g.rightActionX)}" cy="${f(armBallY)}" r="3.6" fill="#f8fafc" stroke="#64748b" stroke-width="0.4" />
+            <rect x="${f(g.rightActionX - 1.1)}" y="${f(btnY + 0.2)}"
+                  width="2.2" height="${f(Math.max(1, armBallY - btnY - 1.2))}" fill="#f1f5f9" stroke="#64748b" stroke-width="0.3" />
+            <rect x="${f(g.rightActionX - 3.2)}" y="${f(btnY)}"
+                  width="6.4" height="1.6" rx="0.5" fill="#f43f5e" />
           </g>
 
-          <!-- Cota de distancia entre botones < y > -->
+          <!-- Cota distancia entre botones < y > -->
           <g stroke="#f43f5e" stroke-width="0.45">
-            <line x1="${g.leftActionX.toFixed(2)}" y1="${(btnY - 5.5).toFixed(2)}" x2="${g.rightActionX.toFixed(2)}" y2="${(btnY - 5.5).toFixed(2)}" stroke-dasharray="1.2,1.2" />
-            <line x1="${g.leftActionX.toFixed(2)}" y1="${(btnY - 7.2).toFixed(2)}" x2="${g.leftActionX.toFixed(2)}" y2="${(btnY - 3.8).toFixed(2)}" />
-            <line x1="${g.rightActionX.toFixed(2)}" y1="${(btnY - 7.2).toFixed(2)}" x2="${g.rightActionX.toFixed(2)}" y2="${(btnY - 3.8).toFixed(2)}" />
+            <line x1="${f(g.leftActionX)}" y1="${f(btnY - 5.5)}" x2="${f(g.rightActionX)}" y2="${f(btnY - 5.5)}" stroke-dasharray="1.2,1.2" />
+            <line x1="${f(g.leftActionX)}" y1="${f(btnY - 7.0)}" x2="${f(g.leftActionX)}" y2="${f(btnY - 4.0)}" />
+            <line x1="${f(g.rightActionX)}" y1="${f(btnY - 7.0)}" x2="${f(g.rightActionX)}" y2="${f(btnY - 4.0)}" />
           </g>
-          <text x="${g.btnCenterX.toFixed(2)}" y="${(btnY - 6.8).toFixed(2)}" fill="#fda4af" font-size="2.9" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
+          <text x="${f(g.btnCenterX)}" y="${f(btnY - 6.7)}" fill="${guideSpanText}" font-size="2.8" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="bold">
             ↔ ${p.btnSpan} mm
           </text>
         `;
@@ -862,65 +866,59 @@
 
       const cadDimensionsMarkup = `
         <!-- Cota Superior Ancho Exterior -->
-        <g stroke="#38bdf8" stroke-width="0.4" opacity="0.85">
-          <line x1="0" y1="-8" x2="${g.totalW.toFixed(2)}" y2="-8" />
+        <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.9">
+          <line x1="0" y1="-8" x2="${f(g.totalW)}" y2="-8" />
           <line x1="0" y1="-11" x2="0" y2="-4" />
-          <line x1="${g.totalW.toFixed(2)}" y1="-11" x2="${g.totalW.toFixed(2)}" y2="-4" />
+          <line x1="${f(g.totalW)}" y1="-11" x2="${f(g.totalW)}" y2="-4" />
         </g>
-        <text x="${g.cx.toFixed(2)}" y="-10.5" fill="#38bdf8" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600">
+        <text x="${f(g.cx)}" y="-10.5" fill="${dimAccent}" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600">
           ${g.totalW.toFixed(1)} mm
         </text>
 
         <!-- Cota Derecha Alto Exterior -->
-        <g stroke="#38bdf8" stroke-width="0.4" opacity="0.85">
-          <line x1="${(g.totalW + 8).toFixed(2)}" y1="0" x2="${(g.totalW + 8).toFixed(2)}" y2="${g.totalH.toFixed(2)}" />
-          <line x1="${(g.totalW + 4).toFixed(2)}" y1="0" x2="${(g.totalW + 11).toFixed(2)}" y2="0" />
-          <line x1="${(g.totalW + 4).toFixed(2)}" y1="${g.totalH.toFixed(2)}" x2="${(g.totalW + 11).toFixed(2)}" y2="${g.totalH.toFixed(2)}" />
+        <g stroke="${dimAccent}" stroke-width="0.4" opacity="0.9">
+          <line x1="${f(g.totalW + 8)}" y1="0" x2="${f(g.totalW + 8)}" y2="${f(g.totalH)}" />
+          <line x1="${f(g.totalW + 4)}" y1="0" x2="${f(g.totalW + 11)}" y2="0" />
+          <line x1="${f(g.totalW + 4)}" y1="${f(g.totalH)}" x2="${f(g.totalW + 11)}" y2="${f(g.totalH)}" />
         </g>
-        <text x="${(g.totalW + 13).toFixed(2)}" y="${(g.totalH / 2).toFixed(2)}" fill="#38bdf8" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600" transform="rotate(90, ${(g.totalW + 13).toFixed(2)}, ${(g.totalH / 2).toFixed(2)})">
+        <text x="${f(g.totalW + 13)}" y="${f(g.totalH / 2)}" fill="${dimAccent}" font-size="3.6" font-family="JetBrains Mono, monospace" text-anchor="middle" font-weight="600" transform="rotate(90, ${f(g.totalW + 13)}, ${f(g.totalH / 2)})">
           ${g.totalH.toFixed(1)} mm
         </text>
       `;
 
-      return `
-        <svg xmlns="http://www.w3.org/2000/svg"
-             width="${(vbW * scalePx).toFixed(0)}"
-             height="${(vbH * scalePx).toFixed(0)}"
-             viewBox="${-pad} ${-pad} ${vbW.toFixed(2)} ${vbH.toFixed(2)}"
-             class="max-w-full h-auto select-none">
-          <path d="${activePath}"
-                fill="${fillColor}"
-                fill-opacity="${mode === 'guides' ? '0.88' : '1'}"
-                fill-rule="evenodd"
-                stroke="#bae6fd"
-                stroke-width="0.35" />
-          ${guidesMarkup}
-          ${cadDimensionsMarkup}
-        </svg>
-      `;
+      return {
+        g,
+        svg: `
+          <svg xmlns="http://www.w3.org/2000/svg"
+               width="${(vbW * scalePx).toFixed(0)}"
+               height="${(vbH * scalePx).toFixed(0)}"
+               viewBox="${-pad} ${-pad} ${f(vbW)} ${f(vbH)}"
+               class="max-w-full h-auto select-none">
+            <path d="${activePath}"
+                  fill="${fillColor}"
+                  fill-opacity="${mode === 'guides' ? '0.88' : '1'}"
+                  fill-rule="evenodd"
+                  stroke="${wallStroke}"
+                  stroke-width="0.35" />
+            ${guidesMarkup}
+            ${cadDimensionsMarkup}
+          </svg>
+        `
+      };
     }
 
-    function updatePreview() {
-      const p = getParams();
-      const g = calculateGeometry(p);
-      const holder = document.getElementById('canvas-holder');
-      const badgeDims = document.getElementById('badge-dims');
-      const lblFromLeft = document.getElementById('lbl-fromLeftEdge');
-      if (lblFromLeft) {
-        const distLeft = (p.remW / 2) + (p.btnOffsetX || 0);
-        lblFromLeft.textContent = `${distLeft.toFixed(1)} mm`;
-      }
-      if (holder) {
-        holder.innerHTML = generateSVG(p, currentViewMode, false);
-      }
-      if (badgeDims) {
-        badgeDims.textContent = `${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} mm`;
-      }
+    function buildExportSVG(p, type) {
+      const { g, outerPath, compoundWallsPath } = computeGeometry(p);
+      const pathData = type === 'base' ? outerPath : compoundWallsPath;
+      return `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${f(g.totalW)}mm" height="${f(g.totalH)}mm" viewBox="0 0 ${f(g.totalW)} ${f(g.totalH)}">
+  <path d="${pathData}" fill="#000000" fill-rule="evenodd" stroke="none" />
+</svg>`;
     }
 
-    function downloadSVGFile(mode, filename) {
+    function downloadSVG(type, filename) {
       const p = getParams();
-      const svgContent = generateSVG(p, mode, true);
+      const svgContent = buildExportSVG(p, type);
       const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -930,19 +928,174 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
+      showToast(`Descargado: ${filename}`);
     }
 
-    document.getElementById('btnDownloadWalls').addEventListener('click', () => {
-      downloadSVGFile('walls', 'carcasa_mando_curvo_paredes.svg');
-    });
+    // =========================================================================
+    // RENDERIZADO PRINCIPAL Y ENLACE DE EVENTOS
+    // =========================================================================
+    function updatePreview() {
+      const p = getParams();
+      const { g, svg } = buildPreviewSVG(p, currentViewMode);
 
-    document.getElementById('btnDownloadBase').addEventListener('click', () => {
-      downloadSVGFile('base', 'carcasa_mando_curvo_base.svg');
-    });
+      const holder = document.getElementById('canvas-holder');
+      if (holder) holder.innerHTML = svg;
 
+      const dimsBadge = document.getElementById('badge-dims');
+      if (dimsBadge) {
+        dimsBadge.textContent = `${g.totalW.toFixed(1)} × ${g.totalH.toFixed(1)} mm`;
+      }
+
+      const lblLeft = document.getElementById('lbl-fromLeftEdge');
+      if (lblLeft) {
+        lblLeft.textContent = `${(p.remW / 2 + p.btnOffsetX).toFixed(1)} mm`;
+      }
+    }
+
+    function bindEvents() {
+      // Sincronizar sliders e inputs numéricos
+      PARAM_KEYS.forEach(key => {
+        const numEl = document.getElementById(key);
+        const rngEl = document.getElementById(`${key}-range`);
+        const lblEl = document.getElementById(`val-${key}`);
+
+        if (rngEl && numEl) {
+          rngEl.addEventListener('input', () => {
+            numEl.value = rngEl.value;
+            if (lblEl) lblEl.textContent = rngEl.value;
+            saveSettingsToLocal(false);
+            updatePreview();
+          });
+
+          numEl.addEventListener('input', () => {
+            rngEl.value = numEl.value;
+            if (lblEl) lblEl.textContent = numEl.value;
+            saveSettingsToLocal(false);
+            updatePreview();
+          });
+        }
+      });
+
+      // Botón centrar botonera
+      const btnCenter = document.getElementById('btnCenterButtons');
+      if (btnCenter) {
+        btnCenter.addEventListener('click', () => {
+          document.getElementById('btnOffsetX').value = 0;
+          document.getElementById('btnOffsetX-range').value = 0;
+          document.getElementById('val-btnOffsetX').textContent = '0';
+          saveSettingsToLocal(false);
+          updatePreview();
+        });
+      }
+
+      // Modos de vista
+      document.querySelectorAll('.view-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentViewMode = btn.dataset.mode;
+          document.querySelectorAll('.view-btn').forEach(b => {
+            b.classList.remove('bg-sky-500', 'text-slate-950');
+            b.classList.add('text-slate-400');
+          });
+          btn.classList.add('bg-sky-500', 'text-slate-950');
+          btn.classList.remove('text-slate-400');
+          updatePreview();
+        });
+      });
+
+      // Menú desplegable de parámetros
+      const btnToggle = document.getElementById('btnToggleParams');
+      const btnClose = document.getElementById('btnCloseParams');
+      if (btnToggle) {
+        btnToggle.addEventListener('click', () => {
+          const panel = document.getElementById('paramsPanel');
+          setParamsPanelVisible(panel ? panel.classList.contains('hidden') : true);
+        });
+      }
+      if (btnClose) {
+        btnClose.addEventListener('click', () => setParamsPanelVisible(false));
+      }
+
+      // Selector de fondo de blanco a negro
+      const bgSlider = document.getElementById('bgShadeSlider');
+      if (bgSlider) {
+        bgSlider.addEventListener('input', (e) => applyBackgroundShade(e.target.value, true));
+      }
+
+      // Guardar / Exportar / Importar / Resetear ajustes
+      document.getElementById('btnSaveLocal')?.addEventListener('click', () => {
+        saveSettingsToLocal(true);
+      });
+
+      document.getElementById('btnExportJSON')?.addEventListener('click', () => {
+        const data = JSON.stringify(getParams(), null, 2);
+        const blob = new Blob([data], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ajustes_carcasa_mando.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('Configuración exportada en JSON');
+      });
+
+      document.getElementById('inputImportJSON')?.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            applyParamsToUI(parsed);
+            saveSettingsToLocal(false);
+            updatePreview();
+            flashSavedBadge('✓ Cargado');
+            showToast('Ajustes cargados correctamente');
+          } catch (err) {
+            showToast('Error: el archivo JSON no es válido');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btnReset')?.addEventListener('click', () => {
+        applyParamsToUI(DEFAULT_VALUES);
+        saveSettingsToLocal(false);
+        updatePreview();
+        flashSavedBadge('↺ Reset');
+        showToast('Valores restaurados de fábrica');
+      });
+
+      // Descarga SVG Paredes y Base
+      document.getElementById('btnDownloadWalls')?.addEventListener('click', () => {
+        downloadSVG('walls', 'carcasa_mando_pulsadores_paredes.svg');
+      });
+      document.getElementById('btnQuickDownloadWalls')?.addEventListener('click', () => {
+        downloadSVG('walls', 'carcasa_mando_pulsadores_paredes.svg');
+      });
+      document.getElementById('btnDownloadBase')?.addEventListener('click', () => {
+        downloadSVG('base', 'carcasa_mando_pulsadores_base.svg');
+      });
+    }
+
+    // =========================================================================
+    // ARRANQUE INICIAL
+    // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
       loadSettingsFromLocal();
-      updatePreview();
+      setParamsPanelVisible(false); // Oculto por defecto
+
+      let savedBg = 95;
+      try {
+        const rawBg = localStorage.getItem(BG_STORAGE_KEY);
+        if (rawBg !== null && !isNaN(parseInt(rawBg, 10))) {
+          savedBg = parseInt(rawBg, 10);
+        }
+      } catch (e) {}
+      applyBackgroundShade(savedBg, false);
     });
   </script>
 </body>
