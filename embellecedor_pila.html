@@ -128,9 +128,44 @@ const grp=new THREE.Group();grp.rotation.x=-Math.PI/2;S.add(grp);let mesh,mesh2,
 function cam(){C.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));C.lookAt(tgt)}
 function rs(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
 addEventListener('resize',rs);rs();
-let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
-cv.onpointermove=e=>{if(!dr)return;th-=(e.clientX-dr[0])*.008;ph=Math.min(3.1,Math.max(.05,ph-(e.clientY-dr[1])*.008));dr=[e.clientX,e.clientY];cam()};
-cv.onpointerup=()=>dr=null;cv.onwheel=e=>{e.preventDefault();rad=Math.min(800,Math.max(15,rad*Math.exp(e.deltaY*.001)));cam()};
+
+/* ---------- Control multipuntero: rotación con 1 dedo/ratón, pinch-to-zoom con 2 dedos y rueda */
+const ptrs=new Map();
+let prevDist=null;
+const pDist=()=>{const[a,b]=[...ptrs.values()];return Math.hypot(b.x-a.x,b.y-a.y)};
+cv.onpointerdown=e=>{
+ cv.setPointerCapture(e.pointerId);
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ prevDist=ptrs.size===2?pDist():null;
+};
+cv.onpointermove=e=>{
+ if(!ptrs.has(e.pointerId))return;
+ const prev=ptrs.get(e.pointerId);
+ ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===1){
+  th-=(e.clientX-prev.x)*.008;
+  ph=Math.min(3.1,Math.max(.05,ph-(e.clientY-prev.y)*.008));
+  cam();
+ }else if(ptrs.size===2){
+  const currDist=pDist();
+  if(prevDist&&currDist>0){
+   rad=Math.min(800,Math.max(15,rad*(prevDist/currDist)));
+   cam();
+  }
+  prevDist=currDist;
+ }
+};
+const endPtr=e=>{
+ ptrs.delete(e.pointerId);
+ if(cv.hasPointerCapture&&cv.hasPointerCapture(e.pointerId)){
+  try{cv.releasePointerCapture(e.pointerId)}catch(err){}
+ }
+ prevDist=ptrs.size===2?pDist():null;
+};
+cv.onpointerup=endPtr;
+cv.onpointercancel=endPtr;
+cv.onwheel=e=>{e.preventDefault();rad=Math.min(800,Math.max(15,rad*Math.exp(e.deltaY*.001)));cam()};
+
 (function loop(){requestAnimationFrame(loop);R.render(S,C)})();
 const bc=document.createElement('canvas');bc.width=bc.height=512;const bx=bc.getContext('2d'),bedTex=new THREE.CanvasTexture(bc);
 const bed=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshBasicMaterial({map:bedTex,transparent:true,depthWrite:false}));bed.rotation.x=-Math.PI/2;bed.position.y=-.05;bed.renderOrder=-2;S.add(bed);
