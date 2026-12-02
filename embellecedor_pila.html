@@ -27,7 +27,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-off
 #pan{position:fixed;top:112px;left:10px;width:310px;max-height:calc(100% - 124px);overflow:auto;border-radius:14px;padding:4px 16px 16px;display:none;scrollbar-width:thin}
 #pan h4{margin:18px 0 8px;padding-left:9px;border-left:3px solid var(--ac);font-size:13px;font-weight:600}
 .f{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--mu)}
-.f span{flex:1}.f em{font-style:normal;width:20px;font-size:11px}
+.f span{flex:1;cursor:ew-resize;user-select:none;-webkit-user-select:none;touch-action:pan-y;padding:4px 0;transition:color .15s}
+.f span:hover{color:var(--tx)}
+.f span.sliding{color:var(--ac);font-weight:600}
+.f em{font-style:normal;width:20px;font-size:11px}
 .f input{width:74px;background:#0006;color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:6px 8px;font:inherit;text-align:right;font-variant-numeric:tabular-nums}
 .r{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
 .r button,.r label.b{border:1px solid var(--bd);background:#ffffff0d}
@@ -213,8 +216,58 @@ function apply(o){push();const n={...P};for(const k in DEF)if(typeof o[k]==='num
 $('bU').onclick=()=>{if(!hist.length)return;P=JSON.parse(hist.pop());sync();upU();rebuild()};
 
 const pan=$('pan');
-META.forEach(([t,fs])=>{pan.insertAdjacentHTML('beforeend',`<h4>${t}</h4>`);fs.forEach(([k,l])=>pan.insertAdjacentHTML('beforeend',`<label class="f"><span>${l}</span><input type="number" id="p_${k}" step="0.05" min="0" value="${P[k]}"><em>mm</em></label>`))});
+META.forEach(([t,fs])=>{pan.insertAdjacentHTML('beforeend',`<h4>${t}</h4>`);fs.forEach(([k,l])=>pan.insertAdjacentHTML('beforeend',`<label class="f"><span data-k="${k}" title="Desliza horizontalmente para ajustar">${l}</span><input type="number" id="p_${k}" step="0.05" min="0" value="${P[k]}"><em>mm</em></label>`))});
 pan.insertAdjacentHTML('beforeend',`<div class="r"><button id="bsv">💾 Guardar local</button><button id="bld">📂 Cargar local</button><button id="bex">⬆ Exportar JSON</button><label class="b">⬇ Importar JSON<input id="fi" type="file" accept=".json" hidden></label><button id="brs">↺ Valores por defecto</button></div>`);
+
+/* ---------- Ajuste deslizante horizontal sobre el nombre del parámetro */
+let sld=null;
+pan.addEventListener('pointerdown',e=>{
+ const sp=e.target.closest('.f span[data-k]');
+ if(!sp||(e.pointerType==='mouse'&&e.button!==0))return;
+ const k=sp.dataset.k;
+ sld={sp,k,x0:e.clientX,y0:e.clientY,v0:P[k],moved:false,pushed:false,id:e.pointerId};
+});
+pan.addEventListener('pointermove',e=>{
+ if(!sld||e.pointerId!==sld.id)return;
+ const dx=e.clientX-sld.x0,dy=e.clientY-sld.y0;
+ if(!sld.moved){
+  if(Math.abs(dx)<4&&Math.abs(dy)<4)return;
+  if(Math.abs(dy)>Math.abs(dx)){sld=null;return} // Prioriza scroll vertical en móvil
+  sld.moved=true;
+  sld.sp.classList.add('sliding');
+  try{sld.sp.setPointerCapture(e.pointerId)}catch(err){}
+ }
+ e.preventDefault();
+ const fine=(sld.k==='lh'||sld.k==='res'),step=fine?.01:.05,sens=fine?16:8;
+ let v=sld.v0+Math.round(dx/sens)*step;
+ v=Math.round(v*100)/100;
+ if(sld.k==='lh')v=Math.max(.05,v);
+ else if(sld.k==='res')v=Math.min(1,Math.max(.1,v));
+ else v=Math.max(0,v);
+ if(v!==P[sld.k]){
+  if(!sld.pushed){push();sld.pushed=true}
+  P[sld.k]=v;
+  $('p_'+sld.k).value=v;
+  rebuild();
+ }
+});
+const endSlide=e=>{
+ if(!sld||e.pointerId!==sld.id)return;
+ const wasMoved=sld.moved;
+ sld.sp.classList.remove('sliding');
+ if(sld.sp.hasPointerCapture&&sld.sp.hasPointerCapture(e.pointerId)){
+  try{sld.sp.releasePointerCapture(e.pointerId)}catch(err){}
+ }
+ if(wasMoved){
+  const suppress=ev=>{ev.preventDefault();ev.stopPropagation()};
+  sld.sp.addEventListener('click',suppress,{capture:true,once:true});
+  setTimeout(()=>sld.sp.removeEventListener('click',suppress,{capture:true}),50);
+ }
+ sld=null;
+};
+pan.addEventListener('pointerup',endSlide);
+pan.addEventListener('pointercancel',endSlide);
+
 pan.addEventListener('change',e=>{
  if(!e.target.id.startsWith('p_'))return;const k=e.target.id.slice(2);let v=parseFloat(e.target.value);
  if(!(v>=0)){e.target.value=P[k];return}if(k=='lh')v=Math.max(.05,v);if(k=='res')v=Math.min(1,Math.max(.1,v));
