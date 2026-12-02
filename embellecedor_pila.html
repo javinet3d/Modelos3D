@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&display=swap">
+<title>Embellecedor de pila 10440</title>
+<style>
+:root{--ac:#f2a444;--gl:#14171ccc;--bd:#ffffff22;--tx:#e9edf2;--mu:#a3adbb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;font:13px/1.4 "IBM Plex Sans",system-ui,sans-serif;color:var(--tx);background:#2b2b2b}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+.bar{position:fixed;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
+.bar>*{pointer-events:auto}
+.grp,.box,#pan,#lay{background:var(--gl);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--bd);box-shadow:0 6px 24px #0004}
+.grp{display:flex;gap:2px;padding:3px;border-radius:11px}
+.box{display:flex;gap:10px;align-items:center;padding:7px 12px;border-radius:11px;font-variant-numeric:tabular-nums}
+button,label.b{background:transparent;color:var(--tx);border:0;border-radius:8px;padding:7px 11px;cursor:pointer;font:inherit;transition:background .15s}
+button:hover,label.b:hover{background:#ffffff1f}
+button.on,button.pri{background:var(--ac);color:#1c1306;font-weight:600}
+button.pri{padding:9px 15px;border-radius:11px;box-shadow:0 4px 16px #f2a44455}
+button.pri:hover{filter:brightness(1.08)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+#bg{-webkit-appearance:none;appearance:none;width:130px;height:8px;border-radius:6px;background:linear-gradient(90deg,#fff,#000);border:1px solid #8888;cursor:pointer}
+#bg::-webkit-slider-thumb{-webkit-appearance:none;width:17px;height:17px;border-radius:50%;background:var(--ac);border:2px solid #fff;box-shadow:0 1px 5px #0008}
+#bg::-moz-range-thumb{width:13px;height:13px;border-radius:50%;background:var(--ac);border:2px solid #fff}
+#st i{flex:none;width:9px;height:9px;border-radius:50%;background:#3ddc84;box-shadow:0 0 9px #3ddc84}
+#st.bad i{background:#ff5252;box-shadow:0 0 9px #ff5252}
+#pan{position:fixed;top:112px;left:10px;width:310px;max-height:calc(100% - 124px);overflow:auto;border-radius:14px;padding:4px 16px 16px;display:none;scrollbar-width:thin}
+#pan h4{margin:18px 0 8px;padding-left:9px;border-left:3px solid var(--ac);font-size:13px;font-weight:600}
+.f{display:flex;align-items:center;gap:8px;margin:6px 0;color:var(--mu)}
+.f span{flex:1}.f em{font-style:normal;width:20px;font-size:11px}
+.f input{width:74px;background:#0006;color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:6px 8px;font:inherit;text-align:right;font-variant-numeric:tabular-nums}
+.r{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.r button,.r label.b{border:1px solid var(--bd);background:#ffffff0d}
+#lay{position:fixed;bottom:12px;right:12px;width:min(calc(100vw - 24px),720px);border-radius:14px;padding:12px 14px;display:none}
+#lay canvas{width:100%;display:block;image-rendering:pixelated;background:#181818;border-radius:7px;border:1px solid var(--bd)}
+#lt{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;margin-bottom:9px}
+#lt b{font-weight:600}#lt span{color:var(--mu)}
+#lt .k::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:3px;background:var(--c)}
+#sl{width:100%;margin-top:9px;accent-color:var(--ac)}
+#bB::before{content:"";display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:#2f8cff;box-shadow:0 0 0 2px #fff6}
+#bB.on::before{box-shadow:0 0 0 2px #1c130688}
+@media(max-width:700px){#bg{width:90px}}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div class="bar">
+ <div class="grp"><button id="bP">⚙ Parámetros</button><button id="bL">▤ Capas</button><button id="bB" class="on">Pila</button></div>
+ <div class="grp"><button id="bU">↶ Deshacer (0)</button></div>
+ <label class="box">Fondo <input type="range" id="bg" min="0" max="255" value="45"></label>
+ <button id="bS" class="pri">⬇ Descargar STL</button>
+ <span class="box" id="st"><i></i>Calculando…</span>
+</div>
+<div id="pan"></div>
+<div id="lay"><div id="lt"></div><canvas id="lc"></canvas><input type="range" id="sl" min="0" max="0" value="0" style="width:100%;margin-top:6px"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id),KEY='embellecedor_pila_params';
+/* Valores por defecto estimados de las fotos (mm). Pila 10440: Ø10 x 44 (texto «…40 350mAh»). Todo es editable. */
+const DEF={bat_d:10.5,bat_l:46,clear:0.5,bay:7,bis_h:4,bis_w:1.5,bis_gap:0.3,wall:1.6,tab_l:11,tab_t:5,scr_d:3.4,head_d:6.2,head_h:3,scr_v:9,slot_w:4,slot_d:3,lh:0.2,res:0.25};
+const META=[['Pila',[['bat_d','Diámetro pila'],['bat_l','Largo pila (con cinta)'],['clear','Holgura pila'],['bay','Zona de cables por extremo']]],
+['Bisel del objeto',[['bis_h','Altura del bisel'],['bis_w','Saliente del bisel'],['bis_gap','Holgura del bisel']]],
+['Cubierta',[['wall','Grosor de paredes'],['tab_l','Largo de orejeta'],['tab_t','Grosor de orejeta']]],
+['Tornillos (perpendiculares a la pared)',[['scr_d','Ø agujero'],['head_d','Ø cabeza'],['head_h','Profundidad cabeza'],['scr_v','Altura del tornillo']]],
+['Salida de cables',[['slot_w','Ancho de ranura'],['slot_d','Fondo de ranura']]],
+['Impresión y malla',[['lh','Altura de capa'],['res','Resolución de malla']]]];
+let P={...DEF},hist=[],M,layerOn=false,batOn=true,first=true;
+
+/* ---------- Geometría: sólido = columnas [fondo,techo] sobre una rejilla (u,v); d = distancia a la pared del objeto.
+   Se imprime con la cara exterior sobre la cama (d invertido): cavidad, escalón del bisel y cabezas de tornillo quedan sin soportes. */
+function build(){
+ const Dc=P.bat_d+P.clear,w=P.wall,tl=P.tab_l,Lc=P.bat_l+P.clear+2*P.bay,drb=P.bis_w+P.bis_gap,vrb=P.bis_h+P.bis_gap;
+ const dcav=drb+Dc,T=dcav+w,H=2*w+Dc,L=2*tl+Lc+2*w,tt=Math.min(P.tab_t,T),rc=Math.min(2,H/4);
+ const cu0=tl+w,cu1=L-tl-w,cv0=w,cv1=w+Dc,s1=cu0+P.bay/2,s2=cu1-P.bay/2,sx=[tl/2,L-tl/2],sd=Math.min(P.slot_d,T-.4);
+ const nu=Math.max(8,Math.round(L/P.res)),nv=Math.max(8,Math.round(H/P.res)),du=L/nu,dv=H/nv;
+ const B=new Float32Array(nu*nv),Tp=new Float32Array(nu*nv),O=new Uint8Array(nu*nv);
+ for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
+  const u=(i+.5)*du,v=(j+.5)*dv,dx=Math.max(rc-u,0,u-(L-rc)),dy=Math.max(rc-v,0,v-(H-rc));
+  if(dx*dx+dy*dy>rc*rc)continue;
+  let b=0,t=(u>=tl&&u<=L-tl)?T:tt;
+  if(v<vrb)b=drb;                                             // escalón que abraza el bisel
+  if(u>=cu0&&u<=cu1&&v>=cv0&&v<=cv1)b=dcav;                   // cavidad pila + cables
+  else if(v>cv1&&(Math.abs(u-s1)<=P.slot_w/2||Math.abs(u-s2)<=P.slot_w/2))b=Math.max(b,sd); // salida de cables
+  let hole=false;
+  for(const x of sx){const q=Math.hypot(u-x,v-P.scr_v);if(q<=P.scr_d/2)hole=true;else if(q<=P.head_d/2)t=Math.min(t,tt-P.head_h)}
+  if(hole||b>=t-1e-6)continue;
+  const c=j*nu+i;B[c]=b;Tp[c]=t;O[c]=1}
+ const out=[],tri=(a,b,c)=>out.push(a[0],H-a[1],T-a[2],b[0],H-b[1],T-b[2],c[0],H-c[1],T-c[2]),q=(a,b,c,d)=>{tri(a,b,c);tri(a,c,d)};
+ const nb=(i,j)=>i<0||j<0||i>=nu||j>=nv||!O[j*nu+i]?null:j*nu+i,W=nu+1,cl=new Array(W*(nv+1));
+ // niveles de cada esquina: las aristas verticales se subdividen en ellos para que no queden uniones en T (huecos)
+ for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const c=j*nu+i;if(!O[c])continue;
+  for(const k of[j*W+i,j*W+i+1,(j+1)*W+i,(j+1)*W+i+1]){(cl[k]=cl[k]||[]).push(B[c],Tp[c])}}
+ const lev=(ci,za,zb)=>{const r=[za];for(const z of(cl[ci]||[]).slice().sort((a,b)=>a-b))if(z>za+1e-6&&z<zb-1e-6&&z!==r[r.length-1])r.push(z);r.push(zb);return r};
+ const wall=(ia,ja,ib,jb,za,zb)=>{const LA=lev(ja*W+ia,za,zb),LB=lev(jb*W+ib,za,zb);let i=0,j=0;
+  while(i<LA.length-1||j<LB.length-1){const pa=[ia*du,ja*dv,LA[i]],pb=[ib*du,jb*dv,LB[j]];
+   if(j>=LB.length-1||(i<LA.length-1&&LA[i+1]<=LB[j+1]))tri(pa,pb,[pa[0],pa[1],LA[++i]]);else tri(pa,pb,[pb[0],pb[1],LB[++j]])}};
+ for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
+  const c=j*nu+i;if(!O[c])continue;
+  const x0=i*du,x1=(i+1)*du,y0=j*dv,y1=(j+1)*dv,b=B[c],t=Tp[c];
+  q([x0,y0,t],[x1,y0,t],[x1,y1,t],[x0,y1,t]);
+  q([x0,y0,b],[x0,y1,b],[x1,y1,b],[x1,y0,b]);
+  const sg=n=>{if(n===null)return[[b,t]];const r=[];if(B[n]>b)r.push([b,Math.min(t,B[n])]);if(Tp[n]<t)r.push([Math.max(b,Tp[n]),t]);return r};
+  for(const[a,z]of sg(nb(i+1,j)))wall(i+1,j,i+1,j+1,a,z);
+  for(const[a,z]of sg(nb(i-1,j)))wall(i,j+1,i,j,a,z);
+  for(const[a,z]of sg(nb(i,j+1)))wall(i+1,j+1,i,j+1,a,z);
+  for(const[a,z]of sg(nb(i,j-1)))wall(i,j,i+1,j,a,z);
+ }
+ return{pos:Float32Array.from(out),g:{L,H,T,Dc,nu,nv,B,Tp,O}};
+}
+
+/* ---------- Comprobación de malla: cada arista dirigida debe aparecer 1 vez y su inversa otra 1 vez (cerrada, orientada, sin huecos) */
+function check(p){
+ const vm=new Map(),em=new Map(),n=p.length/9;let deg=0,vol=0;
+ const id=i=>{const k=Math.round(p[i]*1e3)+','+Math.round(p[i+1]*1e3)+','+Math.round(p[i+2]*1e3);let v=vm.get(k);if(v===undefined){v=vm.size;vm.set(k,v)}return v};
+ for(let t=0;t<n;t++){const q=t*9,a=id(q),b=id(q+3),c=id(q+6);
+  if(a==b||b==c||a==c)deg++;
+  for(const k of[a*2097152+b,b*2097152+c,c*2097152+a])em.set(k,(em.get(k)||0)+1);
+  vol+=p[q]*(p[q+4]*p[q+8]-p[q+5]*p[q+7])-p[q+1]*(p[q+3]*p[q+8]-p[q+5]*p[q+6])+p[q+2]*(p[q+3]*p[q+7]-p[q+4]*p[q+6]);}
+ let open=0,nm=0;
+ for(const[k,c]of em){if(c>1)nm++;if(!em.has((k%2097152)*2097152+Math.floor(k/2097152)))open++}
+ vol/=6;return{n,deg,open,nm,vol,ok:open==0&&nm==0&&deg==0&&vol>0};
+}
+
+/* ---------- Vista 3D */
+const cv=$('cv'),R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});R.localClippingEnabled=true;R.setPixelRatio(Math.min(devicePixelRatio,2));
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(40,1,.1,2000),clip=new THREE.Plane(new THREE.Vector3(0,-1,0),1e3);
+S.add(new THREE.HemisphereLight(0xffffff,0x6b7280,.5));const luz=new THREE.DirectionalLight(0xfff3e0,.7);luz.position.set(1.5,2,1.5);C.add(luz);const rel=new THREE.DirectionalLight(0x9ec5ff,.4);rel.position.set(-2,-.6,1);C.add(rel);S.add(C);
+const mat=new THREE.MeshPhysicalMaterial({color:0xe5761c,roughness:.5,metalness:.05,clearcoat:.35,clearcoatRoughness:.5,flatShading:true,clippingPlanes:[clip]}),matIn=new THREE.MeshBasicMaterial({color:0xffd9a6,side:THREE.BackSide,clippingPlanes:[clip]});
+const grp=new THREE.Group();grp.rotation.x=-Math.PI/2;S.add(grp);let mesh,mesh2,bat,th=.6,ph=1.05,rad=130,tgt=new THREE.Vector3();
+function cam(){C.position.set(tgt.x+rad*Math.sin(ph)*Math.sin(th),tgt.y+rad*Math.cos(ph),tgt.z+rad*Math.sin(ph)*Math.cos(th));C.lookAt(tgt)}
+function rs(){R.setSize(innerWidth,innerHeight,false);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+addEventListener('resize',rs);rs();
+let dr=null;cv.onpointerdown=e=>{dr=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!dr)return;th-=(e.clientX-dr[0])*.008;ph=Math.min(3.1,Math.max(.05,ph-(e.clientY-dr[1])*.008));dr=[e.clientX,e.clientY];cam()};
+cv.onpointerup=()=>dr=null;cv.onwheel=e=>{e.preventDefault();rad=Math.min(800,Math.max(15,rad*Math.exp(e.deltaY*.001)));cam()};
+(function loop(){requestAnimationFrame(loop);R.render(S,C)})();
+const bc=document.createElement('canvas');bc.width=bc.height=512;const bx=bc.getContext('2d'),bedTex=new THREE.CanvasTexture(bc);
+const bed=new THREE.Mesh(new THREE.PlaneGeometry(260,260),new THREE.MeshBasicMaterial({map:bedTex,transparent:true,depthWrite:false}));bed.rotation.x=-Math.PI/2;bed.position.y=-.05;bed.renderOrder=-2;S.add(bed);
+const sc=document.createElement('canvas');sc.width=sc.height=128;{const x=sc.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,128,128)}
+const shadow=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(sc),transparent:true,depthWrite:false}));shadow.rotation.x=-Math.PI/2;shadow.position.y=-.02;shadow.renderOrder=-1;S.add(shadow);
+function tint(v){const c=v<140?'255,255,255':'0,0,0';bx.globalCompositeOperation='source-over';bx.clearRect(0,0,512,512);bx.fillStyle=`rgba(${c},.05)`;bx.fillRect(0,0,512,512);bx.strokeStyle=`rgba(${c},.14)`;
+ for(let i=0;i<=26;i++){const p=i*512/26;bx.beginPath();bx.moveTo(p,0);bx.lineTo(p,512);bx.moveTo(0,p);bx.lineTo(512,p);bx.stroke()}
+ bx.globalCompositeOperation='destination-in';const g=bx.createRadialGradient(256,256,30,256,256,256);g.addColorStop(0,'#000f');g.addColorStop(1,'#0000');bx.fillStyle=g;bx.fillRect(0,0,512,512);bedTex.needsUpdate=true}
+$('bg').oninput=e=>{const v=+e.target.value,c=d=>{const x=Math.max(0,Math.min(255,Math.round(v+d)));return`rgb(${x},${x},${x})`};
+ document.body.style.background=`radial-gradient(ellipse at 50% 38%,${c(16)} 0%,${c(-24)} 100%)`;tint(v)};$('bg').oninput({target:$('bg')});
+
+function show(){
+ const g=M.g;if(mesh){grp.remove(mesh,mesh2);mesh.geometry.dispose()}if(bat){grp.remove(bat);bat.geometry.dispose()}
+ const ge=new THREE.BufferGeometry();ge.setAttribute('position',new THREE.BufferAttribute(M.pos,3));ge.computeVertexNormals();
+ mesh=new THREE.Mesh(ge,mat);mesh2=new THREE.Mesh(ge,matIn);grp.add(mesh,mesh2);shadow.scale.set(g.L*1.5,g.H*2.6,1);grp.position.set(-g.L/2,0,g.H/2);
+ bat=new THREE.Mesh(new THREE.CylinderGeometry(P.bat_d/2,P.bat_d/2,P.bat_l,32),new THREE.MeshPhysicalMaterial({color:0x2f8cff,roughness:.25,metalness:.2,transparent:true,opacity:.6,clippingPlanes:[clip]}));
+ bat.rotation.z=Math.PI/2;bat.position.set(g.L/2,g.H-(P.wall+g.Dc/2),g.T-(P.bis_w+P.bis_gap+g.Dc/2));bat.visible=batOn;grp.add(bat);
+ tgt.set(0,g.T/2,0);if(first){rad=Math.max(g.L,60)*1.3;first=false}cam();
+}
+
+/* ---------- Vista por capas (corte en la orientación de impresión, cara exterior sobre la cama) */
+const lc=$('lc'),lx=lc.getContext('2d'),sl=$('sl');
+function drawLayer(){
+ const g=M.g,n=Math.ceil(g.T/P.lh-1e-6);sl.max=n-1;if(+sl.value>n-1)sl.value=n-1;const k=+sl.value;
+ if(lc.width!=g.nu||lc.height!=g.nv){lc.width=g.nu;lc.height=g.nv}
+ const im=lx.createImageData(g.nu,g.nv),px=new Uint32Array(im.data.buffer),d1=g.T-(k+.5)*P.lh,d0=d1+P.lh;let br=0;
+ for(let c=0;c<px.length;c++){
+  const o=g.O[c],a=o&&g.B[c]<=d1&&d1<g.Tp[c],p=k==0?a:(o&&g.B[c]<=d0&&d0<g.Tp[c]);
+  px[c]=a?(p?0xFFDEA84E:0xFF5D5DFF):(p&&k>0?0xFF4A4A4A:0xFF181818);if(a&&!p)br++}
+ lx.putImageData(im,0,0);clip.constant=layerOn?(k+1)*P.lh:1e3;
+ $('lt').innerHTML=`<b>Capa ${k+1} de ${n}</b><span>z = ${((k+1)*P.lh).toFixed(2)} mm</span><span class="k" style="--c:#4ea8de">apoyada</span><span class="k" style="--c:#ff5d5d">puente o voladizo (${br})</span><span class="k" style="--c:#4a4a4a">capa anterior</span>`;
+}
+sl.oninput=drawLayer;
+
+/* ---------- Estado, parámetros, historial */
+function status(){const c=M.chk,g=M.g,d=`${g.L.toFixed(1)}×${g.H.toFixed(1)}×${g.T.toFixed(1)} mm`;
+ $('st').className='box'+(c.ok?'':' bad');
+ $('st').innerHTML='<i></i>'+(c.ok?`Malla cerrada y sin huecos: ${c.n} triángulos, ${(c.vol/1000).toFixed(2)} cm³, ${d}`:`Errores de malla: ${c.open} aristas abiertas, ${c.nm} no‑manifold, ${c.deg} degenerados${c.vol<=0?', volumen no válido':''}`)}
+function msg(t){$('st').className='box';$('st').innerHTML='<i></i>'+t;setTimeout(status,2500)}
+function rebuild(){M=build();M.chk=check(M.pos);show();drawLayer();status()}
+function upU(){$('bU').textContent=`↶ Deshacer (${hist.length})`}
+function sync(){for(const k in DEF)$('p_'+k).value=P[k]}
+function push(){hist.push(JSON.stringify(P));if(hist.length>5)hist.shift();upU()}
+function apply(o){push();const n={...P};for(const k in DEF)if(typeof o[k]==='number'&&o[k]>=0)n[k]=o[k];n.lh=Math.max(.05,n.lh);n.res=Math.min(1,Math.max(.1,n.res));P=n;sync();rebuild()}
+$('bU').onclick=()=>{if(!hist.length)return;P=JSON.parse(hist.pop());sync();upU();rebuild()};
+
+const pan=$('pan');
+META.forEach(([t,fs])=>{pan.insertAdjacentHTML('beforeend',`<h4>${t}</h4>`);fs.forEach(([k,l])=>pan.insertAdjacentHTML('beforeend',`<label class="f"><span>${l}</span><input type="number" id="p_${k}" step="0.05" min="0" value="${P[k]}"><em>mm</em></label>`))});
+pan.insertAdjacentHTML('beforeend',`<div class="r"><button id="bsv">💾 Guardar local</button><button id="bld">📂 Cargar local</button><button id="bex">⬆ Exportar JSON</button><label class="b">⬇ Importar JSON<input id="fi" type="file" accept=".json" hidden></label><button id="brs">↺ Valores por defecto</button></div>`);
+pan.addEventListener('change',e=>{
+ if(!e.target.id.startsWith('p_'))return;const k=e.target.id.slice(2);let v=parseFloat(e.target.value);
+ if(!(v>=0)){e.target.value=P[k];return}if(k=='lh')v=Math.max(.05,v);if(k=='res')v=Math.min(1,Math.max(.1,v));
+ push();P[k]=v;e.target.value=v;rebuild()});
+function dl(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('bsv').onclick=()=>{try{localStorage.setItem(KEY,JSON.stringify(P));msg('Parámetros guardados en este navegador')}catch(e){msg('No se pudo guardar en local')}};
+$('bld').onclick=()=>{try{const s=localStorage.getItem(KEY);s?apply(JSON.parse(s)):msg('No hay parámetros guardados')}catch(e){msg('No se pudo leer lo guardado')}};
+$('bex').onclick=()=>dl(new Blob([JSON.stringify(P,null,2)],{type:'application/json'}),'parametros_embellecedor.json');
+$('fi').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{apply(JSON.parse(r.result));msg('JSON importado')}catch(x){msg('JSON no válido')}};r.readAsText(f);e.target.value=''};
+$('brs').onclick=()=>apply(DEF);
+
+/* ---------- Botones de la barra y STL binario */
+$('bP').onclick=()=>pan.style.display=pan.style.display=='block'?'none':'block';
+$('bL').onclick=e=>{layerOn=!layerOn;e.target.classList.toggle('on',layerOn);$('lay').style.display=layerOn?'block':'none';drawLayer()};
+$('bB').onclick=e=>{batOn=!batOn;e.target.classList.toggle('on',batOn);if(bat)bat.visible=batOn};
+$('bS').onclick=()=>{
+ if(!M.chk.ok&&!confirm('La malla tiene errores. ¿Descargar de todos modos?'))return;
+ const p=M.pos,n=p.length/9,b=new ArrayBuffer(84+50*n),d=new DataView(b);d.setUint32(80,n,true);let o=84;
+ for(let t=0;t<n;t++){const q=t*9,ux=p[q+3]-p[q],uy=p[q+4]-p[q+1],uz=p[q+5]-p[q+2],vx=p[q+6]-p[q],vy=p[q+7]-p[q+1],vz=p[q+8]-p[q+2];
+  let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;
+  for(const f of[nx/l,ny/l,nz/l,...p.subarray(q,q+9)]){d.setFloat32(o,f,true);o+=4}o+=2}
+ dl(new Blob([b],{type:'model/stl'}),'embellecedor_pila.stl')};
+
+try{const s=localStorage.getItem(KEY);if(s){const o=JSON.parse(s);for(const k in DEF)if(typeof o[k]==='number'&&o[k]>=0)P[k]=o[k];sync()}}catch(e){}
+rebuild();
+</script></body></html>
