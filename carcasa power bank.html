@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>CAD STL · Carcasa Tipo Móvil Powerbank</title>
+<style>
+  :root {
+    --accent: #f59e0b;
+    --accent-hover: #fbbf24;
+    --accent-soft: rgba(245, 158, 11, 0.16);
+    --panel-bg: rgba(18, 20, 26, 0.78);
+    --panel-border: rgba(255, 255, 255, 0.12);
+    --text-main: #f3f4f6;
+    --text-muted: #9ca3af;
+    --input-bg: rgba(255, 255, 255, 0.07);
+    --ok: #34d399;
+    --warn: #fb7185;
+    --shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #14161b;
+    color: var(--text-main);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #canvas-container {
+    position: fixed;
+    inset: 0;
+    touch-action: none;
+    cursor: grab;
+  }
+  #canvas-container:active { cursor: grabbing; }
+
+  .glass {
+    background: var(--panel-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--panel-border);
+    box-shadow: var(--shadow);
+  }
+
+  .topbar {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: var(--radius);
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand-title {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .brand-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+
+  .topo-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 11.5px;
+    background: rgba(52, 211, 153, 0.14);
+    color: var(--ok);
+    border: 1px solid rgba(52, 211, 153, 0.3);
+  }
+  .badge.error {
+    background: rgba(251, 113, 133, 0.16);
+    color: var(--warn);
+    border-color: rgba(251, 113, 133, 0.35);
+  }
+
+  .stat-pill {
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-main);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-main);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 9px;
+    padding: 7px 11px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.15);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+  button:active:not(:disabled) { transform: scale(0.97); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  button.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent-hover);
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #111318;
+  }
+  button.primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+
+  .side-panel {
+    position: fixed;
+    top: 76px;
+    bottom: 72px;
+    width: 320px;
+    max-width: calc(100vw - 24px);
+    z-index: 15;
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+  }
+
+  #params-panel { left: 12px; }
+  #params-panel.hidden {
+    transform: translateX(-350px);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  #slicer-panel { right: 12px; width: 310px; }
+  #slicer-panel.hidden {
+    transform: translateX(350px);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .panel-header {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--panel-border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-header h2 {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-hover);
+  }
+  .panel-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,0.2) transparent;
+  }
+
+  .param-group { margin-bottom: 14px; }
+  .param-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  .param-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+
+  .param-label {
+    font-size: 12.5px;
+    color: var(--text-main);
+    cursor: ew-resize;
+    padding: 4px 6px;
+    margin-left: -6px;
+    border-radius: 6px;
+    transition: background 0.15s, color 0.15s;
+    flex: 1;
+    touch-action: none;
+  }
+  .param-label:hover, .param-label.scrubbing {
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+  }
+
+  .param-input-wrap {
+    display: flex;
+    align-items: center;
+    background: var(--input-bg);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 7px;
+    padding: 0 7px;
+    width: 96px;
+    transition: border-color 0.15s;
+  }
+  .param-input-wrap:focus-within { border-color: var(--accent); }
+  .param-input-wrap input {
+    width: 100%;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--text-main);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    padding: 5px 0;
+    text-align: right;
+  }
+  .param-unit {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-left: 4px;
+  }
+
+  .panel-footer {
+    padding: 10px 14px;
+    border-top: 1px solid var(--panel-border);
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+  }
+  .panel-footer button {
+    justify-content: center;
+    font-size: 11.5px;
+    padding: 6px 8px;
+  }
+
+  .slicer-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .layer-readout {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .layer-readout strong { color: var(--accent-hover); }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 2px solid #fff;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+  }
+
+  #slicer-canvas {
+    width: 100%;
+    height: 210px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: block;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .swatch { width: 10px; height: 10px; border-radius: 3px; }
+
+  .bottombar {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    max-width: calc(100vw - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .bg-control {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .bg-control input[type="range"] { width: 110px; }
+
+  .cam-presets { display: flex; align-items: center; gap: 4px; }
+  .cam-presets button { padding: 5px 9px; font-size: 11.5px; border-radius: 999px; }
+
+  #error-overlay {
+    position: fixed;
+    bottom: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 100;
+    max-width: 640px;
+    width: calc(100vw - 32px);
+    background: rgba(127, 29, 29, 0.94);
+    border: 1px solid #f87171;
+    color: #fee2e2;
+    padding: 12px 16px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    display: none;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5);
+  }
+  #error-overlay pre {
+    margin-top: 6px;
+    font-size: 11px;
+    white-space: pre-wrap;
+    opacity: 0.9;
+  }
+
+  #toast {
+    position: fixed;
+    top: 74px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-10px);
+    z-index: 90;
+    padding: 7px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  @media (max-width: 720px) {
+    .topbar { padding: 8px 10px; }
+    .side-panel { top: 106px; bottom: 78px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<header class="topbar glass">
+  <div class="brand-group">
+    <div class="brand-title">
+      <span class="brand-dot"></span>
+      <span>Carcasa Powerbank · Tipo Móvil</span>
+    </div>
+    <div class="topo-bar">
+      <span id="topo-badge" class="badge">Verificando…</span>
+      <span id="stat-tris" class="stat-pill">0 tri</span>
+      <span id="stat-vol" class="stat-pill">0.00 cm³</span>
+      <span id="stat-dims" class="stat-pill">0 × 0 × 0 mm</span>
+    </div>
+  </div>
+
+  <div class="actions">
+    <button id="btn-params" title="Mostrar u ocultar parámetros">⚙ Parámetros</button>
+    <button id="btn-slicer" title="Vista por capas (Slicer)">▤ Slicer</button>
+    <button id="btn-ref" class="active" title="Mostrar/ocultar batería de referencia">🔋 Referencia</button>
+    <button id="btn-undo" disabled title="Deshacer último cambio (máx. 5)">↶ Deshacer (0)</button>
+    <button id="btn-export" class="primary" title="Descargar archivo STL binario">⬇ Exportar STL</button>
+  </div>
+</header>
+
+<aside id="params-panel" class="side-panel glass hidden">
+  <div class="panel-header">
+    <h2>Parámetros (mm)</h2>
+    <span class="panel-hint">Arrastra el nombre ↔</span>
+  </div>
+  <div class="panel-body" id="params-container"></div>
+  <div class="panel-footer">
+    <button id="btn-save-json" title="Exportar parámetros a JSON">Exportar JSON</button>
+    <button id="btn-load-json" title="Importar parámetros desde JSON">Importar JSON</button>
+    <button id="btn-reset" title="Restaurar valores por defecto">Restaurar</button>
+  </div>
+  <input type="file" id="json-file-input" accept=".json,application/json" style="display:none">
+</aside>
+
+<aside id="slicer-panel" class="side-panel glass hidden">
+  <div class="panel-header">
+    <h2>Vista por Capas</h2>
+    <span class="panel-hint">Corte Z en tiempo real</span>
+  </div>
+  <div class="panel-body">
+    <div class="slicer-controls">
+      <div class="param-row">
+        <span class="param-label" id="lbl-layer-h">Altura de capa</span>
+        <div class="param-input-wrap">
+          <input type="number" id="inp-layer-h" step="any" value="0.2">
+          <span class="param-unit">mm</span>
+        </div>
+      </div>
+
+      <div class="layer-readout">
+        <span>Capa <strong id="lbl-layer-num">1</strong> / <span id="lbl-layer-max">1</span></span>
+        <span>Z = <strong id="lbl-layer-z">0.20</strong> mm</span>
+      </div>
+
+      <input type="range" id="slider-layer" min="1" max="100" value="100">
+
+      <canvas id="slicer-canvas" width="280" height="210"></canvas>
+
+      <div class="legend">
+        <span class="legend-item"><span class="swatch" style="background:#34d399"></span>Apoyado</span>
+        <span class="legend-item"><span class="swatch" style="background:rgba(156,163,175,0.45)"></span>Capa anterior</span>
+        <span class="legend-item"><span class="swatch" style="background:#fb7185"></span>Puente / Voladizo</span>
+      </div>
+
+      <div id="slicer-info" style="font-size:11.5px; color:var(--text-muted); line-height:1.45;"></div>
+    </div>
+  </div>
+</aside>
+
+<footer class="bottombar glass">
+  <div class="bg-control" title="Oscuridad del fondo (blanco a negro)">
+    <span>☀</span>
+    <input type="range" id="bg-slider" min="0" max="100" value="88">
+    <span>☾</span>
+  </div>
+  <div class="cam-presets">
+    <button data-cam="iso">Iso</button>
+    <button data-cam="usb">Frontal USB</button>
+    <button data-cam="top">Arriba</button>
+    <button data-cam="side">Perfil</button>
+  </div>
+</footer>
+
+<div id="toast" class="glass"></div>
+<div id="error-overlay">
+  <strong>Error de diagnóstico detectado:</strong>
+  <pre id="error-text"></pre>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  // --- Global Error Diagnostics ---
+  function showError(msg) {
+    const el = document.getElementById('error-overlay');
+    const txt = document.getElementById('error-text');
+    if (el && txt) {
+      txt.textContent = String(msg);
+      el.style.display = 'block';
+    }
+  }
+  window.onerror = function(message, source, lineno, colno, error) {
+    showError(`${message}\n(${source}:${lineno}:${colno})\n${error && error.stack ? error.stack : ''}`);
+    return false;
+  };
+  window.onunhandledrejection = function(e) {
+    showError(`Promesa rechazada: ${e.reason && e.reason.stack ? e.reason.stack : e.reason}`);
+  };
+
+  if (typeof THREE === 'undefined') {
+    showError('No se pudo cargar Three.js (r128). Verifica la conexión a internet.');
+    return;
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2100);
+  }
+
+  // --- Default Parameters (phone-case style: wide open face on +Z, flat back on Z=0) ---
+  const STORAGE_KEY = 'stl_carcasa_movil_powerbank_v1';
+  const DEFAULTS = {
+    anchoPB: 68.0,
+    largoPB: 108.0,
+    grosorPB: 16.0,
+    holguraXY: 0.35,
+    extraAltura: 0.5,
+    grosorPared: 2.2,
+    grosorBase: 2.0,
+    radioEsquinaInt: 6.0,
+    radioEsquinaExt: 8.2,
+    biselBase: 1.2,
+    usbAncho: 15.5,
+    usbAlto: 8.0,
+    usbAlturaDesdeBase: 4.0,
+    usbDesplazX: 0.0
+  };
+
+  const PARAM_GROUPS = [
+    {
+      title: 'Batería y Encaje',
+      items: [
+        { key: 'anchoPB', label: 'Ancho batería (X)', step: 0.2 },
+        { key: 'largoPB', label: 'Largo batería (Y)', step: 0.5 },
+        { key: 'grosorPB', label: 'Grosor batería (Z)', step: 0.2 },
+        { key: 'holguraXY', label: 'Holgura lateral', step: 0.05 },
+        { key: 'extraAltura', label: 'Altura extra pared', step: 0.1 }
+      ]
+    },
+    {
+      title: 'Carcasa y Redondeos',
+      items: [
+        { key: 'grosorPared', label: 'Grosor pared', step: 0.1 },
+        { key: 'grosorBase', label: 'Grosor fondo', step: 0.1 },
+        { key: 'radioEsquinaInt', label: 'Radio esquina int.', step: 0.2 },
+        { key: 'radioEsquinaExt', label: 'Radio esquina ext.', step: 0.2 },
+        { key: 'biselBase', label: 'Bisel base (45°)', step: 0.1 }
+      ]
+    },
+    {
+      title: 'Hueco USB-A (Lateral corto)',
+      items: [
+        { key: 'usbAncho', label: 'Ancho hueco USB', step: 0.1 },
+        { key: 'usbAlto', label: 'Alto hueco USB', step: 0.1 },
+        { key: 'usbAlturaDesdeBase', label: 'Altura desde fondo', step: 0.1 },
+        { key: 'usbDesplazX', label: 'Desplazamiento X', step: 0.1 }
+      ]
+    }
+  ];
+
+  let params = loadSavedParams();
+  let undoStack = [];
+  let slicerEnabled = false;
+  let layerHeight = 0.2;
+  let currentLayer = 1;
+  let totalLayers = 1;
+  let currentMeshData = null;
+
+  function loadSavedParams() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return Object.assign({}, DEFAULTS, JSON.parse(raw));
+    } catch (e) {}
+    return Object.assign({}, DEFAULTS);
+  }
+
+  function saveParams() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(params)); } catch (e) {}
+  }
+
+  function pushUndo(snapshot) {
+    undoStack.push(Object.assign({}, snapshot));
+    if (undoStack.length > 5) undoStack.shift();
+    updateUndoBtn();
+  }
+
+  function updateUndoBtn() {
+    const btn = document.getElementById('btn-undo');
+    btn.textContent = `↶ Deshacer (${undoStack.length})`;
+    btn.disabled = undoStack.length === 0;
+  }
+
+  // --- Effective geometry dimensions (safe internal guards) ---
+  function getEffectiveDims(p) {
+    const wPB = Math.max(10, Number(p.anchoPB) || 68);
+    const lPB = Math.max(10, Number(p.largoPB) || 108);
+    const tPB = Math.max(4, Number(p.grosorPB) || 16);
+    const hXY = Number(p.holguraXY) || 0;
+    const extraH = Number(p.extraAltura) || 0;
+
+    const wInt = Math.max(8, wPB + 2 * hXY);
+    const lInt = Math.max(8, lPB + 2 * hXY);
+    const wall = Math.max(0.6, Number(p.grosorPared) || 2.2);
+    const floorT = Math.max(0.6, Number(p.grosorBase) || 2.0);
+    const cavH = Math.max(3, tPB + extraH);
+    const totalZ = floorT + cavH;
+
+    const wExt = wInt + 2 * wall;
+    const lExt = lInt + 2 * wall;
+
+    const rInt = Math.max(0.2, Math.min(Number(p.radioEsquinaInt) || 0.2, wInt * 0.45, lInt * 0.45));
+    const rExt = Math.max(0.2, Math.min(Number(p.radioEsquinaExt) || 0.2, wExt * 0.45, lExt * 0.45));
+
+    const maxBevel = Math.min(wall * 0.85, floorT * 0.85, rExt * 0.7);
+    const biselBase = Math.max(0, Math.min(Number(p.biselBase) || 0, maxBevel));
+
+    // Straight flat span available on the -Y edge for the USB cutout
+    const flatSpanInt = Math.max(2, wInt - 2 * rInt);
+    const flatSpanExt = Math.max(2, wExt - 2 * rExt);
+    const maxUsbW = Math.max(1.5, Math.min(flatSpanInt, flatSpanExt) - 1.0);
+    const usbW = Math.max(1.0, Math.min(Number(p.usbAncho) || 15.5, maxUsbW));
+    const maxOffX = Math.max(0, (maxUsbW - usbW) * 0.5);
+    const usbOffX = Math.max(-maxOffX, Math.min(maxOffX, Number(p.usbDesplazX) || 0));
+
+    const usbLeft = usbOffX - usbW * 0.5;
+    const usbRight = usbOffX + usbW * 0.5;
+
+    // USB Z-span (starts at or above floorT; if top reaches totalZ, becomes an open U-notch)
+    const usbZ0 = Math.max(floorT, Math.min(totalZ - 0.8, floorT + Math.max(0, Number(p.usbAlturaDesdeBase) || 0)));
+    const rawZ1 = usbZ0 + Math.max(0.8, Number(p.usbAlto) || 8.0);
+    const usbOpenTop = rawZ1 >= totalZ - 0.15;
+    const usbZ1 = usbOpenTop ? totalZ : rawZ1;
+
+    return {
+      wPB, lPB, tPB,
+      wInt, lInt, wExt, lExt, wall, floorT, cavH, totalZ,
+      rInt, rExt, biselBase,
+      usbW, usbOffX, usbLeft, usbRight, usbZ0, usbZ1, usbOpenTop
+    };
+  }
+
+  // --- Rounded Rectangle Perimeter with Exact USB Cutout Vertices on -Y Edge ---
+  const CORNER_SEGS = 12;
+
+  function sampleCaseRing2D(w, l, r, usbLeft, usbRight) {
+    const hw = w * 0.5;
+    const hl = l * 0.5;
+    const rr = Math.max(0.1, Math.min(r, hw - 0.1, hl - 0.1));
+    const pts = [];
+
+    // Helper for corner arc (CCW)
+    function addArc(cx, cy, a0, a1) {
+      for (let s = 0; s <= CORNER_SEGS; s++) {
+        const a = a0 + (a1 - a0) * (s / CORNER_SEGS);
+        pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
+      }
+    }
+
+    // 1. Top-Right corner (+X, +Y): 0 -> PI/2
+    addArc(hw - rr, hl - rr, 0, Math.PI * 0.5);
+    // 2. Top-Left corner (-X, +Y): PI/2 -> PI
+    addArc(-hw + rr, hl - rr, Math.PI * 0.5, Math.PI);
+    // 3. Bottom-Left corner (-X, -Y): PI -> 3*PI/2
+    addArc(-hw + rr, -hl + rr, Math.PI, Math.PI * 1.5);
+
+    // 4. Exact USB cutout vertices along the -Y straight edge (going -X -> +X)
+    const usbStartIdx = pts.length;
+    pts.push([usbLeft, -hl]);
+    const usbEndIdx = pts.length;
+    pts.push([usbRight, -hl]);
+
+    // 5. Bottom-Right corner (+X, -Y): 3*PI/2 -> 2*PI
+    addArc(hw - rr, -hl + rr, Math.PI * 1.5, Math.PI * 2.0);
+
+    return { pts, usbStartIdx, usbEndIdx };
+  }
+
+  // --- Analytical Watertight Manifold Mesh Builder (Z=0 is flat back on print bed) ---
+  function buildPhoneCaseMesh(p) {
+    const d = getEffectiveDims(p);
+
+    // Build sorted unique Z levels shared by outer and inner walls (prevents T-junctions)
+    const rawZ = [0, d.floorT, d.usbZ0, d.usbZ1, d.totalZ];
+    if (d.biselBase > 0.05) {
+      rawZ.push(d.biselBase * 0.33, d.biselBase * 0.67, d.biselBase);
+    }
+    rawZ.sort((a, b) => a - b);
+    const zLevels = [];
+    for (let i = 0; i < rawZ.length; i++) {
+      if (zLevels.length === 0 || rawZ[i] - zLevels[zLevels.length - 1] > 1e-4) {
+        zLevels.push(rawZ[i]);
+      }
+    }
+
+    const idxFloor = zLevels.findIndex((z) => Math.abs(z - d.floorT) < 1e-3);
+    const idxUsb0  = zLevels.findIndex((z) => Math.abs(z - d.usbZ0) < 1e-3);
+    const idxUsb1  = zLevels.findIndex((z) => Math.abs(z - d.usbZ1) < 1e-3);
+    const idxTop   = zLevels.length - 1;
+
+    // Sample outer rings at every Z level (with 45° bottom bevel for z < biselBase)
+    const outerRings = [];
+    let usbStartIdx = 0, usbEndIdx = 0;
+    for (let k = 0; k < zLevels.length; k++) {
+      const z = zLevels[k];
+      let inset = 0;
+      if (d.biselBase > 0.05 && z < d.biselBase) {
+        const u = 1 - (z / d.biselBase);
+        inset = d.biselBase * (u * u * 0.35 + u * 0.65);
+      }
+      const res = sampleCaseRing2D(
+        d.wExt - 2 * inset,
+        d.lExt - 2 * inset,
+        Math.max(0.1, d.rExt - inset),
+        d.usbLeft,
+        d.usbRight
+      );
+      outerRings.push(res.pts);
+      usbStartIdx = res.usbStartIdx;
+      usbEndIdx = res.usbEndIdx;
+    }
+
+    const inner2D = sampleCaseRing2D(d.wInt, d.lInt, d.rInt, d.usbLeft, d.usbRight).pts;
+    const N = inner2D.length;
+    const ZCount = zLevels.length;
+
+    // Vertex pool:
+    // - Outer rings: ZCount * N vertices (index = k * N + i)
+    // - Inner rings: (ZCount - idxFloor) * N vertices (only for k >= idxFloor)
+    // - Center bottom (0, 0, 0)
+    // - Center inner floor (0, 0, floorT)
+    const innerBaseOffset = ZCount * N;
+    const innerRingCount = ZCount - idxFloor;
+    const cBotIdx = innerBaseOffset + innerRingCount * N;
+    const cFloorIdx = cBotIdx + 1;
+    const totalVerts = cFloorIdx + 1;
+
+    const positions = new Float32Array(totalVerts * 3);
+
+    function setVert(idx, x, y, z) {
+      positions[idx * 3]     = x;
+      positions[idx * 3 + 1] = y;
+      positions[idx * 3 + 2] = z;
+    }
+
+    for (let k = 0; k < ZCount; k++) {
+      const z = zLevels[k];
+      for (let i = 0; i < N; i++) {
+        setVert(k * N + i, outerRings[k][i][0], outerRings[k][i][1], z);
+      }
+    }
+    for (let k = idxFloor; k < ZCount; k++) {
+      const z = zLevels[k];
+      const base = innerBaseOffset + (k - idxFloor) * N;
+      for (let i = 0; i < N; i++) {
+        setVert(base + i, inner2D[i][0], inner2D[i][1], z);
+      }
+    }
+    setVert(cBotIdx, 0, 0, 0);
+    setVert(cFloorIdx, 0, 0, d.floorT);
+
+    const outV = (k, i) => k * N + i;
+    const inV  = (k, i) => innerBaseOffset + (k - idxFloor) * N + i;
+
+    const triList = [];
+    function addTri(a, b, c) { triList.push(a, b, c); }
+    function addQuad(a, b, c, dIdx) {
+      triList.push(a, b, c);
+      triList.push(a, c, dIdx);
+    }
+
+    // 1. Bottom cap (z = 0, facing -Z)
+    for (let i = 0; i < N; i++) {
+      const iNext = (i + 1) % N;
+      addTri(cBotIdx, outV(0, iNext), outV(0, i));
+    }
+
+    // 2. Inner floor (z = floorT, facing +Z)
+    for (let i = 0; i < N; i++) {
+      const iNext = (i + 1) % N;
+      addTri(cFloorIdx, inV(idxFloor, i), inV(idxFloor, iNext));
+    }
+
+    // 3. Outer walls (k = 0 .. ZCount-2)
+    for (let k = 0; k < ZCount - 1; k++) {
+      const inUsbZ = (k >= idxUsb0 && k < idxUsb1);
+      for (let i = 0; i < N; i++) {
+        if (inUsbZ && i === usbStartIdx) continue; // Skip USB opening!
+        const iNext = (i + 1) % N;
+        addQuad(outV(k, i), outV(k, iNext), outV(k + 1, iNext), outV(k + 1, i));
+      }
+    }
+
+    // 4. Inner walls (k = idxFloor .. ZCount-2)
+    for (let k = idxFloor; k < ZCount - 1; k++) {
+      const inUsbZ = (k >= idxUsb0 && k < idxUsb1);
+      for (let i = 0; i < N; i++) {
+        if (inUsbZ && i === usbStartIdx) continue; // Skip USB opening!
+        const iNext = (i + 1) % N;
+        addQuad(inV(k, i), inV(k + 1, i), inV(k + 1, iNext), inV(k, iNext));
+      }
+    }
+
+    // 5. Top rim (z = totalZ, facing +Z)
+    for (let i = 0; i < N; i++) {
+      if (d.usbOpenTop && i === usbStartIdx) continue; // Open U-notch at top!
+      const iNext = (i + 1) % N;
+      addQuad(outV(idxTop, i), outV(idxTop, iNext), inV(idxTop, iNext), inV(idxTop, i));
+    }
+
+    // 6. USB window tunnel faces
+    // 6a. Bottom sill (z = usbZ0, facing +Z)
+    addQuad(
+      outV(idxUsb0, usbStartIdx),
+      outV(idxUsb0, usbEndIdx),
+      inV(idxUsb0, usbEndIdx),
+      inV(idxUsb0, usbStartIdx)
+    );
+    // 6b. Top lintel (z = usbZ1, facing -Z) - only if closed window
+    if (!d.usbOpenTop) {
+      addQuad(
+        outV(idxUsb1, usbStartIdx),
+        inV(idxUsb1, usbStartIdx),
+        inV(idxUsb1, usbEndIdx),
+        outV(idxUsb1, usbEndIdx)
+      );
+    }
+    // 6c. Left jamb (usbStartIdx, facing +X) & Right jamb (usbEndIdx, facing -X)
+    for (let k = idxUsb0; k < idxUsb1; k++) {
+      addQuad(
+        outV(k, usbStartIdx),
+        inV(k, usbStartIdx),
+        inV(k + 1, usbStartIdx),
+        outV(k + 1, usbStartIdx)
+      );
+      addQuad(
+        outV(k, usbEndIdx),
+        outV(k + 1, usbEndIdx),
+        inV(k + 1, usbEndIdx),
+        inV(k, usbEndIdx)
+      );
+    }
+
+    const indices = new Uint32Array(triList);
+    const triCount = indices.length / 3;
+
+    // --- Real-time Topological & Volume Verification ---
+    const edgeMap = new Map();
+    let signedVolume = 0;
+    let duplicateDirected = 0;
+    let minX = Infinity, minY = Infinity, minZ = Infinity;
+    let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+    for (let i = 0; i < positions.length; i += 3) {
+      const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+
+    for (let t = 0; t < indices.length; t += 3) {
+      const i0 = indices[t], i1 = indices[t + 1], i2 = indices[t + 2];
+      const pairs = [[i0, i1], [i1, i2], [i2, i0]];
+      for (let m = 0; m < 3; m++) {
+        const key = pairs[m][0] * 100000 + pairs[m][1];
+        if (edgeMap.has(key)) duplicateDirected++;
+        edgeMap.set(key, true);
+      }
+
+      const ax = positions[i0 * 3], ay = positions[i0 * 3 + 1], az = positions[i0 * 3 + 2];
+      const bx = positions[i1 * 3], by = positions[i1 * 3 + 1], bz = positions[i1 * 3 + 2];
+      const cx = positions[i2 * 3], cy = positions[i2 * 3 + 1], cz = positions[i2 * 3 + 2];
+
+      const v321 = cx * by * az;
+      const v231 = bx * cy * az;
+      const v312 = cx * ay * bz;
+      const v132 = ax * cy * bz;
+      const v213 = bx * ay * cz;
+      const v123 = ax * by * cz;
+      signedVolume += (1.0 / 6.0) * (-v321 + v231 + v312 - v132 - v213 + v123);
+    }
+
+    let unmatchedEdges = 0;
+    edgeMap.forEach((_, key) => {
+      const u = Math.floor(key / 100000);
+      const v = key - u * 100000;
+      if (!edgeMap.has(v * 100000 + u)) unmatchedEdges++;
+    });
+
+    const manifoldOk = (unmatchedEdges === 0 && duplicateDirected === 0 && signedVolume > 0);
+
+    return {
+      positions,
+      indices,
+      triCount,
+      volumeCm3: signedVolume / 1000.0,
+      dims: { x: maxX - minX, y: maxY - minY, z: maxZ - minZ },
+      manifoldOk,
+      unmatchedEdges,
+      eff: d
+    };
+  }
+
+  // --- Three.js Scene ---
+  const container = document.getElementById('canvas-container');
+  const scene = new THREE.Scene();
+
+  const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.5, 2000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.localClippingEnabled = true;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  container.appendChild(renderer.domElement);
+
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b4252, 0.88);
+  scene.add(hemiLight);
+
+  const keyLight = new THREE.DirectionalLight(0xfff5e6, 0.95);
+  keyLight.position.set(110, 190, 130);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 20;
+  keyLight.shadow.camera.far = 550;
+  const sc = 120;
+  keyLight.shadow.camera.left = -sc;
+  keyLight.shadow.camera.right = sc;
+  keyLight.shadow.camera.top = sc;
+  keyLight.shadow.camera.bottom = -sc;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+  rimLight.position.set(-130, 90, -120);
+  scene.add(rimLight);
+
+  let gridHelper = null;
+  function rebuildGrid(darkness01) {
+    if (gridHelper) scene.remove(gridHelper);
+    const isDark = darkness01 > 0.5;
+    gridHelper = new THREE.GridHelper(220, 22, isDark ? 0x525866 : 0x9ca3af, isDark ? 0x262a33 : 0xd1d5db);
+    gridHelper.position.y = -0.02;
+    scene.add(gridHelper);
+  }
+
+  // STL Z+ -> Three.js Y+ (build plate at Y=0)
+  const stlGroup = new THREE.Group();
+  stlGroup.rotation.x = -Math.PI / 2;
+  scene.add(stlGroup);
+
+  const clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 9999);
+
+  const caseMat = new THREE.MeshStandardMaterial({
+    color: 0x383e4a,
+    roughness: 0.46,
+    metalness: 0.12,
+    clippingPlanes: [clipPlane],
+    clipShadows: true,
+    side: THREE.DoubleSide
+  });
+
+  const caseEdgesMat = new THREE.LineBasicMaterial({
+    color: 0xf59e0b,
+    transparent: true,
+    opacity: 0.16,
+    clippingPlanes: [clipPlane]
+  });
+
+  let caseMesh = null;
+  let caseWire = null;
+  const refGroup = new THREE.Group();
+  stlGroup.add(refGroup);
+  let showRef = true;
+
+  function buildReferencePowerbank(d) {
+    while (refGroup.children.length) {
+      const ch = refGroup.children[0];
+      if (ch.geometry) ch.geometry.dispose();
+      refGroup.remove(ch);
+    }
+
+    const hw = d.wPB * 0.5, hl = d.lPB * 0.5;
+    const rr = Math.max(0.5, Math.min(d.rInt, hw - 0.5, hl - 0.5));
+    const shape = new THREE.Shape();
+    shape.moveTo(-hw + rr, -hl);
+    shape.lineTo(hw - rr, -hl);
+    shape.quadraticCurveTo(hw, -hl, hw, -hl + rr);
+    shape.lineTo(hw, hl - rr);
+    shape.quadraticCurveTo(hw, hl, hw - rr, hl);
+    shape.lineTo(-hw + rr, hl);
+    shape.quadraticCurveTo(-hw, hl, -hw, hl - rr);
+    shape.lineTo(-hw, -hl + rr);
+    shape.quadraticCurveTo(-hw, -hl, -hw + rr, -hl);
+
+    const pbGeo = new THREE.ExtrudeGeometry(shape, {
+      depth: d.tPB,
+      bevelEnabled: false,
+      curveSegments: 12
+    });
+    const pbMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.22,
+      roughness: 0.3,
+      depthWrite: false,
+      clippingPlanes: [clipPlane]
+    });
+    const pbMesh = new THREE.Mesh(pbGeo, pbMat);
+    pbMesh.position.z = d.floorT;
+    refGroup.add(pbMesh);
+
+    const portZ = d.floorT + d.tPB * 0.5;
+    const portY = -hl + 0.5;
+
+    // USB-A port (amber) aligned with the cutout
+    const usbGeo = new THREE.BoxGeometry(13.2, 1.4, 5.6);
+    const usbMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b,
+      transparent: true,
+      opacity: 0.85,
+      clippingPlanes: [clipPlane]
+    });
+    const usbMesh = new THREE.Mesh(usbGeo, usbMat);
+    usbMesh.position.set(0, portY, portZ);
+    refGroup.add(usbMesh);
+
+    // Covered USB-C & button indicators (red-pink)
+    const covMat = new THREE.MeshBasicMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0.55,
+      clippingPlanes: [clipPlane]
+    });
+    const usbcMesh = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.2, 3.0), covMat);
+    usbcMesh.position.set(d.wPB * 0.26, portY, portZ);
+    refGroup.add(usbcMesh);
+
+    const btnMesh = new THREE.Mesh(new THREE.BoxGeometry(8.0, 1.2, 2.8), covMat);
+    btnMesh.position.set(-d.wPB * 0.28, portY, portZ);
+    refGroup.add(btnMesh);
+
+    refGroup.visible = showRef;
+  }
+
+  function rebuildAll() {
+    currentMeshData = buildPhoneCaseMesh(params);
+    const m = currentMeshData;
+
+    if (caseMesh) { caseMesh.geometry.dispose(); stlGroup.remove(caseMesh); }
+    if (caseWire) { caseWire.geometry.dispose(); stlGroup.remove(caseWire); }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(m.positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(m.indices, 1));
+    geo.computeVertexNormals();
+
+    caseMesh = new THREE.Mesh(geo, caseMat);
+    caseMesh.castShadow = true;
+    caseMesh.receiveShadow = true;
+    stlGroup.add(caseMesh);
+
+    caseWire = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 22), caseEdgesMat);
+    stlGroup.add(caseWire);
+
+    buildReferencePowerbank(m.eff);
+
+    const badge = document.getElementById('topo-badge');
+    if (m.manifoldOk) {
+      badge.className = 'badge';
+      badge.textContent = '✓ Malla cerrada y sin huecos';
+    } else {
+      badge.className = 'badge error';
+      badge.textContent = `⚠ Revisar malla (${m.unmatchedEdges} abiertas)`;
+    }
+    document.getElementById('stat-tris').textContent = `${m.triCount.toLocaleString('es-ES')} tri`;
+    document.getElementById('stat-vol').textContent = `${m.volumeCm3.toFixed(2)} cm³`;
+    document.getElementById('stat-dims').textContent =
+      `${m.dims.x.toFixed(1)} × ${m.dims.y.toFixed(1)} × ${m.dims.z.toFixed(1)} mm`;
+
+    updateSlicerBounds();
+  }
+
+  // --- Native Pointer Events Orbit / Pan / Zoom ---
+  const orbit = {
+    theta: 0.45,
+    phi: 0.92,
+    radius: 195,
+    target: new THREE.Vector3(0, 8, 0),
+    pointers: new Map(),
+    prevDist: 0,
+    prevMid: null
+  };
+
+  function updateCamera() {
+    orbit.phi = Math.max(0.06, Math.min(Math.PI - 0.06, orbit.phi));
+    orbit.radius = Math.max(35, Math.min(900, orbit.radius));
+    const sinP = Math.sin(orbit.phi);
+    camera.position.set(
+      orbit.target.x + orbit.radius * sinP * Math.sin(orbit.theta),
+      orbit.target.y + orbit.radius * Math.cos(orbit.phi),
+      orbit.target.z + orbit.radius * sinP * Math.cos(orbit.theta)
+    );
+    camera.lookAt(orbit.target);
+  }
+
+  container.addEventListener('pointerdown', (e) => {
+    container.setPointerCapture(e.pointerId);
+    orbit.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
+    if (orbit.pointers.size === 2) {
+      const pts = Array.from(orbit.pointers.values());
+      orbit.prevDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      orbit.prevMid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+    }
+  });
+
+  container.addEventListener('pointermove', (e) => {
+    if (!orbit.pointers.has(e.pointerId)) return;
+    const prev = orbit.pointers.get(e.pointerId);
+    const dx = e.clientX - prev.x;
+    const dy = e.clientY - prev.y;
+    orbit.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: prev.button });
+
+    if (orbit.pointers.size === 1) {
+      if (prev.button === 2 || e.shiftKey) {
+        const panScale = orbit.radius * 0.0014;
+        const forward = new THREE.Vector3().subVectors(orbit.target, camera.position).normalize();
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+        const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+        orbit.target.addScaledVector(right, -dx * panScale);
+        orbit.target.addScaledVector(up, dy * panScale);
+      } else {
+        orbit.theta -= dx * 0.007;
+        orbit.phi -= dy * 0.007;
+      }
+      updateCamera();
+    } else if (orbit.pointers.size === 2) {
+      const pts = Array.from(orbit.pointers.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const mid = { x: (pts[0].x + pts[1].x) * 0.5, y: (pts[0].y + pts[1].y) * 0.5 };
+      if (orbit.prevDist > 0) orbit.radius *= orbit.prevDist / Math.max(1, dist);
+      if (orbit.prevMid) {
+        const panScale = orbit.radius * 0.0014;
+        const forward = new THREE.Vector3().subVectors(orbit.target, camera.position).normalize();
+        const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+        const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+        orbit.target.addScaledVector(right, -(mid.x - orbit.prevMid.x) * panScale);
+        orbit.target.addScaledVector(up, (mid.y - orbit.prevMid.y) * panScale);
+      }
+      orbit.prevDist = dist;
+      orbit.prevMid = mid;
+      updateCamera();
+    }
+  });
+
+  function removePointer(e) {
+    orbit.pointers.delete(e.pointerId);
+    orbit.prevDist = 0;
+    orbit.prevMid = null;
+  }
+  container.addEventListener('pointerup', removePointer);
+  container.addEventListener('pointercancel', removePointer);
+  container.addEventListener('contextmenu', (e) => e.preventDefault());
+  container.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    orbit.radius *= (e.deltaY > 0 ? 1.09 : 0.91);
+    updateCamera();
+  }, { passive: false });
+
+  document.querySelectorAll('[data-cam]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const midZ = currentMeshData ? currentMeshData.dims.z * 0.5 : 9;
+      orbit.target.set(0, midZ, 0);
+      const preset = btn.dataset.cam;
+      if (preset === 'iso')  { orbit.theta = 0.45; orbit.phi = 0.92; orbit.radius = 195; }
+      if (preset === 'usb')  { orbit.theta = 0.0;  orbit.phi = 1.42; orbit.radius = 165; }
+      if (preset === 'top')  { orbit.theta = 0.0;  orbit.phi = 0.08; orbit.radius = 205; }
+      if (preset === 'side') { orbit.theta = Math.PI * 0.5; orbit.phi = 1.35; orbit.radius = 205; }
+      updateCamera();
+    });
+  });
+
+  // --- Background Darkness Slider ---
+  const bgSlider = document.getElementById('bg-slider');
+  function applyBackground(val) {
+    const t = val / 100;
+    const lum = Math.round(255 * (1 - t));
+    const r = Math.max(8, Math.round(lum * 0.96));
+    const g = Math.max(9, Math.round(lum * 0.97));
+    const b = Math.max(12, lum);
+    scene.background = new THREE.Color(`rgb(${r},${g},${b})`);
+    rebuildGrid(t);
+  }
+  bgSlider.addEventListener('input', () => applyBackground(Number(bgSlider.value)));
+  applyBackground(Number(bgSlider.value));
+
+  // --- Parameter UI (No min/max limits, scrub on label + typing) ---
+  const paramsContainer = document.getElementById('params-container');
+  const inputMap = {};
+
+  PARAM_GROUPS.forEach((group) => {
+    const gDiv = document.createElement('div');
+    gDiv.className = 'param-group';
+
+    const title = document.createElement('div');
+    title.className = 'param-group-title';
+    title.textContent = group.title;
+    gDiv.appendChild(title);
+
+    group.items.forEach((item) => {
+      const row = document.createElement('div');
+      row.className = 'param-row';
+
+      const lbl = document.createElement('span');
+      lbl.className = 'param-label';
+      lbl.textContent = item.label;
+      lbl.title = 'Arrastra horizontalmente para ajustar (Shift: fino, Alt: rápido)';
+
+      const wrap = document.createElement('div');
+      wrap.className = 'param-input-wrap';
+
+      const inp = document.createElement('input');
+      inp.type = 'number';
+      inp.step = 'any';
+      inp.value = params[item.key];
+      inputMap[item.key] = inp;
+
+      const unit = document.createElement('span');
+      unit.className = 'param-unit';
+      unit.textContent = 'mm';
+
+      wrap.appendChild(inp);
+      wrap.appendChild(unit);
+      row.appendChild(lbl);
+      row.appendChild(wrap);
+      gDiv.appendChild(row);
+
+      let focusSnapshot = null;
+      inp.addEventListener('focus', () => { focusSnapshot = Object.assign({}, params); });
+      inp.addEventListener('input', () => {
+        const v = parseFloat(inp.value);
+        if (!Number.isNaN(v)) {
+          params[item.key] = v;
+          saveParams();
+          rebuildAll();
+        }
+      });
+      inp.addEventListener('change', () => {
+        if (focusSnapshot && focusSnapshot[item.key] !== params[item.key]) pushUndo(focusSnapshot);
+        focusSnapshot = null;
+      });
+
+      lbl.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        lbl.setPointerCapture(e.pointerId);
+        lbl.classList.add('scrubbing');
+        const startX = e.clientX;
+        const startVal = Number(params[item.key]) || 0;
+        const snapshot = Object.assign({}, params);
+        let moved = false;
+
+        function onMove(ev) {
+          const dx = ev.clientX - startX;
+          if (Math.abs(dx) > 2) moved = true;
+          const mult = ev.shiftKey ? 0.25 : (ev.altKey ? 4.0 : 1.0);
+          const next = Math.round((startVal + dx * item.step * 0.2 * mult) * 100) / 100;
+          params[item.key] = next;
+          inp.value = next;
+          saveParams();
+          rebuildAll();
+        }
+        function onUp() {
+          lbl.classList.remove('scrubbing');
+          lbl.removeEventListener('pointermove', onMove);
+          lbl.removeEventListener('pointerup', onUp);
+          lbl.removeEventListener('pointercancel', onUp);
+          if (moved && snapshot[item.key] !== params[item.key]) pushUndo(snapshot);
+        }
+        lbl.addEventListener('pointermove', onMove);
+        lbl.addEventListener('pointerup', onUp);
+        lbl.addEventListener('pointercancel', onUp);
+      });
+    });
+
+    paramsContainer.appendChild(gDiv);
+  });
+
+  function syncInputsFromParams() {
+    Object.keys(inputMap).forEach((k) => { inputMap[k].value = params[k]; });
+  }
+
+  // --- Panel Toggles & Persistence ---
+  const paramsPanel = document.getElementById('params-panel');
+  const slicerPanel = document.getElementById('slicer-panel');
+  const btnParams = document.getElementById('btn-params');
+  const btnSlicer = document.getElementById('btn-slicer');
+  const btnRef = document.getElementById('btn-ref');
+
+  btnParams.addEventListener('click', () => {
+    const hidden = paramsPanel.classList.toggle('hidden');
+    btnParams.classList.toggle('active', !hidden);
+  });
+
+  btnSlicer.addEventListener('click', () => {
+    const hidden = slicerPanel.classList.toggle('hidden');
+    slicerEnabled = !hidden;
+    btnSlicer.classList.toggle('active', slicerEnabled);
+    applySlicerCut();
+  });
+
+  btnRef.addEventListener('click', () => {
+    showRef = !showRef;
+    refGroup.visible = showRef;
+    btnRef.classList.toggle('active', showRef);
+  });
+
+  document.getElementById('btn-undo').addEventListener('click', () => {
+    if (undoStack.length === 0) return;
+    params = undoStack.pop();
+    updateUndoBtn();
+    syncInputsFromParams();
+    saveParams();
+    rebuildAll();
+    toast('Cambio deshecho');
+  });
+
+  document.getElementById('btn-reset').addEventListener('click', () => {
+    pushUndo(params);
+    params = Object.assign({}, DEFAULTS);
+    syncInputsFromParams();
+    saveParams();
+    rebuildAll();
+    toast('Valores por defecto restaurados');
+  });
+
+  document.getElementById('btn-save-json').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(params, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'parametros-carcasa-powerbank.json';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('Parámetros exportados (.json)');
+  });
+
+  const jsonInput = document.getElementById('json-file-input');
+  document.getElementById('btn-load-json').addEventListener('click', () => jsonInput.click());
+  jsonInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = JSON.parse(reader.result);
+        pushUndo(params);
+        params = Object.assign({}, DEFAULTS, imported);
+        syncInputsFromParams();
+        saveParams();
+        rebuildAll();
+        toast('Parámetros importados');
+      } catch (err) {
+        toast('Error: JSON no válido');
+      }
+    };
+    reader.readAsText(file);
+    jsonInput.value = '';
+  });
+
+  // --- Slicer (Layer-by-Layer 3D Clipping + 2D Support/Bridge Map) ---
+  const inpLayerH = document.getElementById('inp-layer-h');
+  const lblLayerH = document.getElementById('lbl-layer-h');
+  const sliderLayer = document.getElementById('slider-layer');
+  const slicerCanvas = document.getElementById('slicer-canvas');
+  const sCtx = slicerCanvas.getContext('2d');
+  const offCur = document.createElement('canvas');
+  const offPrev = document.createElement('canvas');
+  offCur.width = offPrev.width = slicerCanvas.width;
+  offCur.height = offPrev.height = slicerCanvas.height;
+
+  function updateSlicerBounds() {
+    if (!currentMeshData) return;
+    const lh = Math.max(0.02, Number(layerHeight) || 0.2);
+    totalLayers = Math.max(1, Math.ceil(currentMeshData.dims.z / lh));
+    sliderLayer.max = totalLayers;
+    if (currentLayer > totalLayers) currentLayer = totalLayers;
+    sliderLayer.value = currentLayer;
+    applySlicerCut();
+  }
+
+  inpLayerH.addEventListener('input', () => {
+    const v = parseFloat(inpLayerH.value);
+    if (!Number.isNaN(v) && v > 0) {
+      layerHeight = v;
+      updateSlicerBounds();
+    }
+  });
+
+  lblLayerH.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    lblLayerH.setPointerCapture(e.pointerId);
+    lblLayerH.classList.add('scrubbing');
+    const startX = e.clientX;
+    const startVal = Number(layerHeight) || 0.2;
+    function onMove(ev) {
+      const next = Math.max(0.04, Math.round((startVal + (ev.clientX - startX) * 0.005) * 100) / 100);
+      layerHeight = next;
+      inpLayerH.value = next;
+      updateSlicerBounds();
+    }
+    function onUp() {
+      lblLayerH.classList.remove('scrubbing');
+      lblLayerH.removeEventListener('pointermove', onMove);
+      lblLayerH.removeEventListener('pointerup', onUp);
+      lblLayerH.removeEventListener('pointercancel', onUp);
+    }
+    lblLayerH.addEventListener('pointermove', onMove);
+    lblLayerH.addEventListener('pointerup', onUp);
+    lblLayerH.addEventListener('pointercancel', onUp);
+  });
+
+  sliderLayer.addEventListener('input', () => {
+    currentLayer = Number(sliderLayer.value);
+    applySlicerCut();
+  });
+
+  function tracePoly(ctx, pts, scale, cx, cy) {
+    ctx.moveTo(cx + pts[0][0] * scale, cy - pts[0][1] * scale);
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineTo(cx + pts[i][0] * scale, cy - pts[i][1] * scale);
+    }
+    ctx.closePath();
+  }
+
+  function drawLayerMask(canvas, z, d, scale, cx, cy, fillStyle) {
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (z < 0 || z > d.totalZ + 0.001) return;
+
+    let inset = 0;
+    if (d.biselBase > 0.05 && z < d.biselBase) {
+      const u = 1 - (z / d.biselBase);
+      inset = d.biselBase * (u * u * 0.35 + u * 0.65);
+    }
+    const outer = sampleCaseRing2D(
+      d.wExt - 2 * inset,
+      d.lExt - 2 * inset,
+      Math.max(0.1, d.rExt - inset),
+      d.usbLeft,
+      d.usbRight
+    ).pts;
+
+    ctx.fillStyle = fillStyle;
+    ctx.beginPath();
+    tracePoly(ctx, outer, scale, cx, cy);
+    if (z > d.floorT) {
+      const inner = sampleCaseRing2D(d.wInt, d.lInt, d.rInt, d.usbLeft, d.usbRight).pts;
+      tracePoly(ctx, inner, scale, cx, cy);
+    }
+    ctx.fill('evenodd');
+
+    // Subtract USB-A window slot on the -Y wall if z is inside [usbZ0, usbZ1]
+    if (z > d.usbZ0 && z < d.usbZ1) {
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = '#000';
+      const x1 = cx + d.usbLeft * scale;
+      const x2 = cx + d.usbRight * scale;
+      const yTop = cy + (d.lInt * 0.5 - 0.5) * scale;
+      const yBot = cy + (d.lExt * 0.5 + 1.0) * scale;
+      ctx.fillRect(x1, yTop, x2 - x1, yBot - yTop);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function applySlicerCut() {
+    if (!currentMeshData) return;
+    const lh = Math.max(0.02, Number(layerHeight) || 0.2);
+    const z = Math.min(currentMeshData.dims.z, currentLayer * lh);
+
+    document.getElementById('lbl-layer-num').textContent = currentLayer;
+    document.getElementById('lbl-layer-max').textContent = totalLayers;
+    document.getElementById('lbl-layer-z').textContent = z.toFixed(2);
+
+    if (!slicerEnabled) {
+      clipPlane.constant = 9999;
+      return;
+    }
+
+    clipPlane.constant = z;
+
+    const d = currentMeshData.eff;
+    const W = slicerCanvas.width, H = slicerCanvas.height;
+    const scale = Math.min((W - 28) / Math.max(10, d.wExt), (H - 28) / Math.max(10, d.lExt));
+    const cx = W * 0.5, cy = H * 0.5;
+
+    sCtx.clearRect(0, 0, W, H);
+    sCtx.strokeStyle = 'rgba(255,255,255,0.06)';
+    sCtx.lineWidth = 1;
+    const stepPx = 10 * scale;
+    for (let x = cx % stepPx; x < W; x += stepPx) {
+      sCtx.beginPath(); sCtx.moveTo(x, 0); sCtx.lineTo(x, H); sCtx.stroke();
+    }
+    for (let y = cy % stepPx; y < H; y += stepPx) {
+      sCtx.beginPath(); sCtx.moveTo(0, y); sCtx.lineTo(W, y); sCtx.stroke();
+    }
+
+    const zCur = z - lh * 0.5;
+    const zPrev = z - lh * 1.5;
+
+    if (currentLayer === 1) {
+      drawLayerMask(offCur, zCur, d, scale, cx, cy, '#34d399');
+      sCtx.drawImage(offCur, 0, 0);
+    } else {
+      drawLayerMask(offPrev, zPrev, d, scale, cx, cy, 'rgba(156,163,175,0.32)');
+      sCtx.drawImage(offPrev, 0, 0);
+
+      // Bridges / Overhangs = Current - Previous
+      drawLayerMask(offCur, zCur, d, scale, cx, cy, '#fb7185');
+      const oCtx = offCur.getContext('2d');
+      oCtx.globalCompositeOperation = 'destination-out';
+      oCtx.drawImage(offPrev, 0, 0);
+      oCtx.globalCompositeOperation = 'source-over';
+      sCtx.drawImage(offCur, 0, 0);
+
+      // Supported = Current ∩ Previous
+      drawLayerMask(offCur, zCur, d, scale, cx, cy, '#34d399');
+      oCtx.globalCompositeOperation = 'destination-in';
+      oCtx.drawImage(offPrev, 0, 0);
+      oCtx.globalCompositeOperation = 'source-over';
+      sCtx.drawImage(offCur, 0, 0);
+    }
+
+    const info = document.getElementById('slicer-info');
+    if (z <= d.floorT) {
+      info.textContent = 'Base sólida trasera apoyada en la cama (Z=0).';
+    } else if (z > d.usbZ0 && z < d.usbZ1) {
+      info.textContent = 'Zona del hueco USB-A abierto en el lateral corto frontal.';
+    } else if (!d.usbOpenTop && z >= d.usbZ1 && z <= d.usbZ1 + lh * 1.5) {
+      info.textContent = `Puente superior sobre el hueco USB-A (${d.usbW.toFixed(1)} mm), imprimible sin soportes.`;
+    } else {
+      info.textContent = 'Paredes perimetrales cerradas con apoyo continuo.';
+    }
+  }
+
+  // --- Binary STL Exporter ---
+  document.getElementById('btn-export').addEventListener('click', () => {
+    if (!currentMeshData) return;
+    const { positions, indices, triCount } = currentMeshData;
+    const buffer = new ArrayBuffer(84 + triCount * 50);
+    const view = new DataView(buffer);
+
+    const header = 'Binary STL - Carcasa Tipo Movil Powerbank USB-A';
+    for (let i = 0; i < 80; i++) {
+      view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
+    }
+    view.setUint32(80, triCount, true);
+
+    let offset = 84;
+    for (let t = 0; t < triCount; t++) {
+      const i0 = indices[t * 3] * 3;
+      const i1 = indices[t * 3 + 1] * 3;
+      const i2 = indices[t * 3 + 2] * 3;
+
+      const ax = positions[i0], ay = positions[i0 + 1], az = positions[i0 + 2];
+      const bx = positions[i1], by = positions[i1 + 1], bz = positions[i1 + 2];
+      const cx = positions[i2], cy = positions[i2 + 1], cz = positions[i2 + 2];
+
+      const ux = bx - ax, uy = by - ay, uz = bz - az;
+      const vx = cx - ax, vy = cy - ay, vz = cz - az;
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const len = Math.hypot(nx, ny, nz) || 1;
+      nx /= len; ny /= len; nz /= len;
+
+      view.setFloat32(offset, nx, true); offset += 4;
+      view.setFloat32(offset, ny, true); offset += 4;
+      view.setFloat32(offset, nz, true); offset += 4;
+
+      view.setFloat32(offset, ax, true); offset += 4;
+      view.setFloat32(offset, ay, true); offset += 4;
+      view.setFloat32(offset, az, true); offset += 4;
+
+      view.setFloat32(offset, bx, true); offset += 4;
+      view.setFloat32(offset, by, true); offset += 4;
+      view.setFloat32(offset, bz, true); offset += 4;
+
+      view.setFloat32(offset, cx, true); offset += 4;
+      view.setFloat32(offset, cy, true); offset += 4;
+      view.setFloat32(offset, cz, true); offset += 4;
+
+      view.setUint16(offset, 0, true); offset += 2;
+    }
+
+    const blob = new Blob([buffer], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `carcasa-powerbank-${currentMeshData.dims.x.toFixed(0)}x${currentMeshData.dims.y.toFixed(0)}x${currentMeshData.dims.z.toFixed(0)}mm.stl`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast('STL binario exportado');
+  });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  rebuildAll();
+  currentLayer = totalLayers;
+  sliderLayer.value = currentLayer;
+  updateCamera();
+
+  function animate() {
+    requestAnimationFrame(animate);
+    renderer.render(scene, camera);
+  }
+  animate();
+})();
+</script>
+</body>
+</html>

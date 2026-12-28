@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caja FC-JC001 · generador STL</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{overflow:hidden;font:13px/1.4 "Avenir Next","Segoe UI",system-ui,sans-serif;color:#f6eee4;background:#222}
+canvas{display:block;touch-action:none}
+.g{position:fixed;background:rgba(32,28,26,.74);backdrop-filter:blur(14px);border:1px solid rgba(255,190,120,.22);border-radius:14px;padding:10px}
+#top{top:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#st{margin-left:auto;color:#ffc58a}
+button,.f{font:inherit;color:inherit;background:rgba(255,160,80,.16);border:1px solid rgba(255,170,90,.4);border-radius:8px;padding:5px 10px;cursor:pointer}
+button:hover{background:rgba(255,160,80,.34)}
+#pan,#sl{display:none;overflow:auto}
+#pan{top:100px;left:8px;width:300px;max-height:calc(100vh - 190px)}
+#sl{top:100px;right:8px;width:270px;max-height:calc(100vh - 190px)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0}
+.r span{cursor:ew-resize;touch-action:none;user-select:none;border-bottom:1px dashed #a87}
+input[type=number]{width:74px;background:#0005;color:inherit;border:1px solid #765;border-radius:6px;padding:3px}
+h3{font-size:13px;color:#ffb066;margin:8px 0 2px}
+#bot{bottom:8px;left:8px;right:8px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+input[type=range],#map{accent-color:#ff9a4d}
+#map{width:100%;background:#151210;border-radius:8px}
+#err{position:fixed;left:10%;top:40%;right:10%;background:#900;padding:12px;border-radius:10px;display:none;z-index:9}
+</style></head><body>
+<div id="top" class="g">
+<button id="bP">Parámetros</button><button id="bU">Deshacer (0)</button><button id="bS">Guardar</button><button id="bL">Cargar</button><button id="bE">Exportar JSON</button><label class="f">Importar JSON<input id="imp" type="file" accept=".json" hidden></label><button id="bD">Valores por defecto</button><button id="bX">Descargar STL</button><span id="st"></span></div>
+<div id="pan" class="g"></div>
+<div id="sl" class="g"><h3>Vista por capas</h3><div class="r"><label>Altura de capa (mm)</label><input id="lh" type="number" step="0.05" value="0.2"></div><input id="ly" type="range" min="1" style="width:100%"><p id="li"></p><canvas id="map"></canvas>
+<p><b style="color:#ff9a4d">■</b> apoyado <b style="color:#567">■</b> solo capa anterior <b style="color:#f36">■</b> puente/voladizo</p></div>
+<div id="bot" class="g"><label><input type="checkbox" id="cP" checked> Placa</label><label><input type="checkbox" id="cB" checked> Botones</label><label><input type="checkbox" id="cS" checked> Tornillos</label><label><input type="checkbox" id="cA"> Vista montada</label><button id="bC">Capas</button><label>Fondo <input type="range" id="bg" min="0" max="100" value="82"></label><span>Arrastra para girar, rueda o pellizco para zoom</span></div>
+<div id="err"></div>
+<script>
+function fail(m){const e=document.getElementById('err');e.style.display='block';e.textContent='Error: '+m}
+onerror=m=>fail(m);onunhandledrejection=e=>fail(e.reason);
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const DEF=[
+['Placa'],['L','Largo placa',43],['W','Ancho placa',31],['T','Grosor placa',1.6],
+['Holgura y paredes'],['gap','Holgura lateral',1.5],['gapC','Espacio lado cables',5],['wall','Grosor pared',2],['floor','Grosor fondo',2],['stand','Altura bajo placa (cables)',6],['rim','Borde sobre placa',4],['inner','Alto interior sobre placa',8],['lidT','Grosor tapa',2],['lipD','Profundidad encaje',3],['lipT','Grosor encaje',1.2],['fit','Ajuste encaje',.15],
+['Tornillos (M2)'],['boss','Ø columna',4.8],['pilot','Ø agujero guía',1.7],
+['h1x','T1 X',40.7],['h1y','T1 Y',24.4],['h2x','T2 X',40.7],['h2y','T2 Y',3.4],['h3x','T3 X',2.5],['h3y','T3 Y',3.6],['h4on','T4 oculto (1 = sí)',0],['h4x','T4 X',2.5],['h4y','T4 Y',27.5],
+['Botones'],['b1x','Grande X',10.4],['b1y','Grande Y',13.2],['b1d','Grande Ø vástago',6],['b1z','Grande altura punta',12.5],['b2x','Pequeño X',32.8],['b2y','Pequeño Y',13],['b2d','Pequeño Ø vástago',3.5],['b2z','Pequeño altura punta',11.5],['bh','Holgura Ø botón',1],
+['Salida de cables'],['side','Pared (0 izq 1 dcha 2 abajo 3 arriba)',0],['cw','Ancho hueco',12],['co','Desplazamiento del centro',0],
+['Malla'],['res','Resolución',.35]];
+const defs=()=>Object.fromEntries(DEF.filter(d=>d[1]).map(d=>[d[0],d[2]]));
+let P=defs(),hist=[],parts,tris,dim,clip=new THREE.Plane(new THREE.Vector3(0,0,-1),1e4);
+const snap=()=>{hist.push(JSON.stringify(P));if(hist.length>5)hist.shift();$('bU').textContent=`Deshacer (${hist.length})`};
+
+function layout(){
+const p=P,s=Math.round(p.side),g=[0,1,2,3].map(i=>i===s?p.gapC:p.gap);
+const x0=-g[0],x1=p.L+g[1],y0=-g[2],y1=p.W+g[3];
+return{x0,x1,y0,y1,ox:x0-p.wall,oy:y0-p.wall,X:x1-x0+2*p.wall,Y:y1-y0+2*p.wall,s,
+holes:[1,2,3,4].filter(i=>i<4||p.h4on==1).map(i=>[p['h'+i+'x'],p['h'+i+'y']])}}
+
+/* Sólido como campo de alturas [0, techo] sobre rejilla; vértices ajustados a los círculos */
+function field(X,Y,ex,ey,circles,h,res){
+const axis=(len,e)=>{const c=[0,len,...e].filter(v=>v>=0&&v<=len).sort((a,b)=>a-b),o=[0];
+for(const v of c){const a=o[o.length-1],d=v-a;if(d<.02)continue;const n=Math.ceil(d/res);for(let k=1;k<=n;k++)o.push(a+d*k/n)}return o};
+const xs=axis(X,ex),ys=axis(Y,ey),nx=xs.length-1,ny=ys.length-1,H=[];
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)H.push(Math.max(0,+h((xs[i]+xs[i+1])/2,(ys[j]+ys[j+1])/2).toFixed(3)));
+const get=(i,j)=>i<0||j<0||i>=nx||j>=ny?0:H[j*nx+i];
+for(let changed=1,n=0;changed&&n<9;n++){changed=0;for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+const k=j*nx+i,c=[k,k+1,k+nx+1,k+nx],v=c.map(q=>H[q]);
+for(const t of[0,1]){const m=Math.min(v[t],v[t+2]),a=v[t+1],b=v[(t+3)%4];if(m>Math.max(a,b)){H[c[t+1]]=m;changed=1}}}}
+const V=[];for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){let x=xs[i],y=ys[j];
+for(const[cx,cy,r]of circles){const d=Math.hypot(x-cx,y-cy);if(d>0&&Math.abs(d-r)<res*.45){x=cx+(x-cx)*r/d;y=cy+(y-cy)*r/d;break}}V.push([x,y])}
+const lv=[...new Set([0,...H])].sort((a,b)=>a-b),li=new Map(lv.map((v,i)=>[v,i])),T=[];
+const id=(i,j,l)=>[V[j*(nx+1)+i][0],V[j*(nx+1)+i][1],lv[l],(j*(nx+1)+i)*64+l];
+const quad=(a,b,c,d)=>T.push([a,b,c],[a,c,d]);
+const wall=(i,j,k,m,a,b)=>{for(let l=li.get(b);l<li.get(a);l++)quad(id(i,j,l),id(k,m,l),id(k,m,l+1),id(i,j,l+1))};
+for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const z=get(i,j);if(!z)continue;const t=li.get(z);
+quad(id(i,j,t),id(i+1,j,t),id(i+1,j+1,t),id(i,j+1,t));
+quad(id(i,j,0),id(i,j+1,0),id(i+1,j+1,0),id(i+1,j,0));
+let n;if((n=get(i,j-1))<z)wall(i,j,i+1,j,z,n);if((n=get(i+1,j))<z)wall(i+1,j,i+1,j+1,z,n);
+if((n=get(i,j+1))<z)wall(i+1,j+1,i,j+1,z,n);if((n=get(i-1,j))<z)wall(i,j+1,i,j,z,n)}
+return{T,xs,ys,H,nx,ny,X,Y}}
+
+function build(){
+const p=P,A=layout(),{ox,oy,X,Y,s}=A;
+if(!(X>0&&Y>0&&X<2000&&Y<2000))throw'Dimensiones no válidas';
+const res=Math.max(Math.abs(p.res)||.35,Math.sqrt(X*Y/60000));
+const cx0=p.wall,cx1=X-p.wall,cy0=p.wall,cy1=Y-p.wall,rim=p.floor+p.stand+p.T+p.rim;
+const holes=A.holes.map(([x,y])=>[x-ox,y-oy]);
+const inN=(x,y)=>{const m=(s<2?Y/2:X/2)+p.co,v=s<2?y:x;return Math.abs(v-m)<p.cw/2&&[x<cx0,x>cx1,y<cy0,y>cy1][s]};
+const base=field(X,Y,[cx0,cx1,(s<2?X:Y)/2,...(s>1?[X/2+p.co-p.cw/2,X/2+p.co+p.cw/2]:[])],[cy0,cy1,...(s<2?[Y/2+p.co-p.cw/2,Y/2+p.co+p.cw/2]:[])],
+holes.flatMap(([x,y])=>[[x,y,p.boss/2],[x,y,p.pilot/2]]),(x,y)=>{
+if(x<cx0||x>cx1||y<cy0||y>cy1)return inN(x,y)?p.floor:rim;
+for(const[a,b]of holes){const d=Math.hypot(x-a,y-b);if(d<p.pilot/2)return p.floor;if(d<p.boss/2)return p.floor+p.stand}
+return p.floor},res);
+const bt=[[p.b1x-ox,Y-(p.b1y-oy),(p.b1d+p.bh)/2],[p.b2x-ox,Y-(p.b2y-oy),(p.b2d+p.bh)/2]];
+const f=p.fit,q=f+p.lipT,side=p.lidT+p.inner-p.rim;
+const ex=[cx0,cx1,cx0+f,cx1-f,cx0+q,cx1-q],ey=[cy0,cy1,cy0+f,cy1-f,cy0+q,cy1-q].map(v=>Y-v);
+const lid=field(X,Y,ex,ey,bt,(x,yy)=>{const y=Y-yy;
+if(bt.some(([a,b,r])=>Math.hypot(x-a,yy-b)<r))return 0;
+const inside=d=>x>cx0+d&&x<cx1-d&&y>cy0+d&&y<cy1-d;
+if(!inside(0))return side;
+return inside(f)&&!inside(q)?side+p.lipD:p.lidT},res);
+parts=[{...base,dx:0},{...lid,dx:X+6}];
+tris=[];const E=new Map();let vol=0,maxz=0;
+parts.forEach((m,n)=>m.T.forEach(t=>{
+for(let i=0;i<3;i++){const a=n+':'+t[i][3],b=n+':'+t[(i+1)%3][3],k=a<b?a+'|'+b:b+'|'+a,e=E.get(k)||[0,0];e[a<b?0:1]++;E.set(k,e)}
+const v=t.map(u=>[u[0]+m.dx,u[1],u[2]]),[a,b,c]=v;
+vol+=(a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]))/6;
+maxz=Math.max(maxz,a[2],b[2],c[2]);tris.push(v)}));
+let bad=0;E.forEach(e=>{if(e[0]!==1||e[1]!==1)bad++});
+dim=[2*X+6,Y,maxz];
+$('st').textContent=`${bad?'⚠ Malla con '+bad+' aristas abiertas o no manifold':'✓ Malla cerrada y sin huecos'} | ${tris.length} triángulos | ${(vol/1000).toFixed(2)} cm³ | ${dim.map(v=>v.toFixed(1)).join(' × ')} mm`;
+draw(A);slice()}
+
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(devicePixelRatio);R.localClippingEnabled=true;document.body.prepend(R.domElement);
+const S=new THREE.Scene(),C=new THREE.PerspectiveCamera(35,1,1,5000);C.up.set(0,0,1);
+S.add(new THREE.HemisphereLight(0xfff4e8,0x453a34,.85));const dl=new THREE.DirectionalLight(0xffffff,.55);dl.position.set(-40,-70,100);S.add(dl);
+let G=new THREE.Group(),grid;S.add(G);
+const mat=(c,o=1,cl=1)=>new THREE.MeshStandardMaterial({color:c,roughness:.6,transparent:o<1,opacity:o,depthWrite:o==1,side:THREE.DoubleSide,flatShading:true,clippingPlanes:cl?[clip]:[]});
+function draw(A){
+G.traverse(o=>{if(o.geometry)o.geometry.dispose()});S.remove(G);G=new THREE.Group();S.add(G);
+const p=P,asm=$('cA').checked,zb=p.floor+p.stand,zt=zb+p.T;
+parts.forEach((m,n)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(m.T.flatMap(t=>t.flatMap(v=>[v[0],v[1],v[2]])),3));g.computeVertexNormals();
+const o=new THREE.Mesh(g,mat(n?0xe8833a:0xc9bfb2,asm&&n?.45:1,!asm));
+if(n){if(asm){o.rotation.x=Math.PI;o.position.set(0,A.Y,zt+p.inner+p.lidT)}else o.position.x=m.dx}G.add(o)});
+const box=(w,d,h,x,y,z,c,o)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(w,d,h),mat(c,o,0));b.position.set(x-A.ox,y-A.oy,z);G.add(b)};
+const cyl=(d,h,x,y,z,c,o)=>{const b=new THREE.Mesh(new THREE.CylinderGeometry(d/2,d/2,h,28),mat(c,o,0));b.rotation.x=Math.PI/2;b.position.set(x-A.ox,y-A.oy,z+h/2);G.add(b)};
+if($('cP').checked)box(p.L,p.W,p.T,p.L/2,p.W/2,zb+p.T/2,0x2e9d55,.6);
+if($('cB').checked){box(13,13,6.5,p.b1x,p.b1y,zt+3.25,0x333333,.6);box(6,6,3.8,p.b2x,p.b2y,zt+1.9,0x333333,.6);cyl(p.b1d,p.b1z-6.5,p.b1x,p.b1y,zt+6.5,0x111111,.85);cyl(p.b2d,p.b2z-3.8,p.b2x,p.b2y,zt+3.8,0x111111,.85)}
+if($('cS').checked)A.holes.forEach(([x,y])=>{cyl(2,6,x,y,zt-6,0xbbccdd,.8);cyl(3.8,1.3,x,y,zt,0xbbccdd,.8)});
+bg()}
+function bg(){const v=1-$('bg').value/100;R.setClearColor(new THREE.Color(v,v,v));if(grid){S.remove(grid);grid.geometry.dispose()}
+const c=v>.5?v-.28:v+.22,col=new THREE.Color(c,c,c);grid=new THREE.GridHelper(300,60,col,col);grid.rotation.x=Math.PI/2;grid.position.z=-.05;S.add(grid)}
+let th=-1.95,ph=.8,rad,pts=new Map(),pd=0;
+function cam(){const t=$('cA').checked?new THREE.Vector3(layout().X/2,layout().Y/2,8):new THREE.Vector3(dim[0]/2,dim[1]/2,4);
+C.position.set(t.x+rad*Math.sin(ph)*Math.cos(th),t.y+rad*Math.sin(ph)*Math.sin(th),t.z+rad*Math.cos(ph));C.lookAt(t)}
+const cv=R.domElement;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);pd=0};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);pd=0};
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;pts.set(e.pointerId,e);
+if(pts.size>1){const[a,b]=[...pts.values()],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pd)rad*=pd/d;pd=d}
+else{th-=(e.clientX-o.clientX)*.008;ph=Math.min(3.1,Math.max(.02,ph-(e.clientY-o.clientY)*.008))}};
+cv.onwheel=e=>{rad*=Math.exp(e.deltaY*.001)};
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+onresize=size;size();
+
+function slice(){
+const on=$('sl').style.display==='block',h=Math.abs(+$('lh').value)||.2,n=Math.max(1,Math.ceil(dim[2]/h-1e-6)),r=$('ly'),top=+r.value>=+r.max;
+r.max=n;if(top||!r.dataset.i){r.value=n;r.dataset.i=1}
+const k=+r.value,z=(k-.5)*h;clip.constant=on&&!$('cA').checked&&k<n?k*h:1e4;
+$('li').textContent=`Capa ${k} de ${n}, Z = ${(k*h).toFixed(2)} mm`;
+if(!on)return;const c=$('map'),x=c.getContext('2d'),sc=600/dim[0];c.width=600;c.height=Math.ceil(dim[1]*sc);let ov=0;
+parts.forEach(m=>{for(let j=0;j<m.ny;j++)for(let i=0;i<m.nx;i++){const H=m.H[j*m.nx+i],cur=H>z,prev=k===1||H>z-h;if(!cur&&!(k>1&&prev))continue;if(cur&&!prev)ov++;
+x.fillStyle=cur?(prev?'#ff9a4d':'#f36'):'#567';x.fillRect((m.xs[i]+m.dx)*sc,c.height-m.ys[j+1]*sc,(m.xs[i+1]-m.xs[i])*sc+.6,(m.ys[j+1]-m.ys[j])*sc+.6)}});
+$('li').textContent+=ov?`, ${ov} celdas en voladizo`:', sin voladizos'}
+
+function form(){$('pan').innerHTML=DEF.map(d=>d[1]?`<div class="r"><span data-k="${d[0]}">${d[1]}</span><input type="number" step="0.1" data-k="${d[0]}" value="${P[d[0]]}"></div>`:`<h3>${d[0]}</h3>`).join('');
+$('pan').querySelectorAll('input').forEach(i=>i.onchange=()=>{const v=parseFloat(i.value);if(isNaN(v))return;snap();P[i.dataset.k]=v;update()});
+$('pan').querySelectorAll('span').forEach(s=>s.onpointerdown=e=>{const k=s.dataset.k,x=e.clientX,v=P[k],i=s.nextSibling,st=['side','h4on'].includes(k)?1:['res','fit'].includes(k)?.01:.1;let moved=0;s.setPointerCapture(e.pointerId);
+s.onpointermove=m=>{const n=+(v+Math.round((m.clientX-x)/(st==1?30:4))*st).toFixed(2);if(n!==P[k]){if(!moved){snap();moved=1}P[k]=n;i.value=n}};
+s.onpointerup=s.onpointercancel=()=>{s.onpointermove=null;if(moved)update()}})}
+function update(){try{$('err').style.display='none';build()}catch(e){fail(e.message||e)}}
+function load(o){const d=defs();for(const k in d)if(Number.isFinite(o[k]))d[k]=o[k];snap();P=d;form();update()}
+function dl_(data,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+const show=id=>$(id).style.display=$(id).style.display==='block'?'none':'block';
+$('bP').onclick=()=>show('pan');$('bC').onclick=()=>{show('sl');slice()};
+$('bU').onclick=()=>{if(!hist.length)return;P=JSON.parse(hist.pop());$('bU').textContent=`Deshacer (${hist.length})`;form();update()};
+$('bS').onclick=()=>{try{localStorage.setItem('cajaJC001',JSON.stringify(P));$('bS').textContent='Guardado'}catch(e){fail('No se puede guardar en este navegador; usa Exportar JSON')}};
+$('bL').onclick=()=>{try{const s=localStorage.getItem('cajaJC001');s?load(JSON.parse(s)):fail('No hay parámetros guardados')}catch(e){fail(e.message)}};
+$('bE').onclick=()=>dl_(JSON.stringify(P,null,2),'caja_parametros.json');
+$('imp').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{load(JSON.parse(await f.text()))}catch(x){fail('JSON no válido')}e.target.value=''};
+$('bD').onclick=()=>load({});
+$('bX').onclick=()=>{const b=new DataView(new ArrayBuffer(84+tris.length*50));b.setUint32(80,tris.length,true);
+tris.forEach((t,i)=>{const[a,c,d]=t.map(v=>new THREE.Vector3(...v)),n=c.clone().sub(a).cross(d.clone().sub(a)).normalize();
+[n,a,c,d].forEach((v,j)=>[v.x,v.y,v.z].forEach((q,k)=>b.setFloat32(84+i*50+j*12+k*4,q,true)))});dl_(b,'caja_FC-JC001.stl')};
+['cP','cB','cS','cA'].forEach(i=>$(i).onchange=update);$('bg').oninput=bg;$('ly').oninput=slice;$('lh').onchange=slice;
+form();update();rad=Math.max(150,150/C.aspect);
+(function loop(){requestAnimationFrame(loop);if(dim)cam();R.render(S,C)})();
+</script></body></html>
