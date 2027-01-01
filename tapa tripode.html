@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Tapa Pie de Trípode — Generador STL</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --accent: #f59e0b;
+      --accent-hover: #d97706;
+      --ok: #10b981;
+      --err: #ef4444;
+      --glass-bg: rgba(20, 24, 32, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.14);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --input-bg: rgba(255, 255, 255, 0.08);
+      --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: var(--text-main);
+      background: #1a1d24;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+    #viewport:active { cursor: grabbing; }
+
+    /* Barra superior */
+    .topbar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .brand h1 {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      white-space: nowrap;
+    }
+
+    .badge.ok {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .badge.err {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--text-main);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button:hover {
+      background: rgba(255, 255, 255, 0.16);
+      border-color: rgba(255, 255, 255, 0.28);
+    }
+
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111827;
+    }
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    button.active {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: var(--accent);
+      color: #fde68a;
+    }
+
+    /* Control inferior de fondo y vistas rápidas */
+    .bottombar {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      z-index: 20;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      font-size: 12px;
+    }
+
+    .bg-control {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .bg-control input[type="range"] {
+      width: 110px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* Panel de parámetros (oculto por defecto) */
+    .panel {
+      position: fixed;
+      top: 74px;
+      left: 12px;
+      bottom: 66px;
+      width: 315px;
+      max-width: calc(100vw - 24px);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .panel.hidden {
+      transform: translateX(-20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .panel-header {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--glass-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .panel-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 6px 14px;
+      background: rgba(245, 158, 11, 0.08);
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    .panel-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .group-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent);
+      margin-top: 8px;
+      margin-bottom: 2px;
+      font-weight: 700;
+    }
+    .group-title:first-child { margin-top: 0; }
+
+    .param-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid transparent;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .param-row:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+
+    .param-label {
+      flex: 1;
+      font-size: 12px;
+      color: var(--text-main);
+      cursor: ew-resize;
+      padding: 3px 0;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .param-label::before {
+      content: "↔";
+      font-size: 10px;
+      color: var(--accent);
+      opacity: 0.75;
+    }
+
+    .param-label.dragging {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .param-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .param-input {
+      width: 72px;
+      padding: 5px 7px;
+      border-radius: 7px;
+      border: 1px solid var(--glass-border);
+      background: var(--input-bg);
+      color: var(--text-main);
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .param-input:focus {
+      border-color: var(--accent);
+      background: rgba(0, 0, 0, 0.35);
+    }
+
+    .param-unit {
+      font-size: 11px;
+      color: var(--text-muted);
+      width: 22px;
+    }
+
+    .panel-footer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--glass-border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    /* Panel Slicer (derecha, oculto por defecto) */
+    .slicer-panel {
+      position: fixed;
+      top: 74px;
+      right: 12px;
+      width: 280px;
+      max-width: calc(100vw - 24px);
+      z-index: 25;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .slicer-panel.hidden {
+      transform: translateX(20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .slicer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .slicer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      gap: 8px;
+    }
+
+    .slicer-panel input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    #slicerCanvas {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      background: #0d1016;
+      border: 1px solid var(--glass-border);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    /* Banner de errores global */
+    #errorBanner {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      max-width: 420px;
+      z-index: 100;
+      background: rgba(153, 27, 27, 0.94);
+      color: #fff;
+      border: 1px solid #f87171;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      display: none;
+      box-shadow: var(--shadow);
+      white-space: pre-wrap;
+    }
+
+    /* Toast de notificaciones */
+    #toast {
+      position: fixed;
+      bottom: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px);
+      z-index: 50;
+      background: rgba(17, 24, 39, 0.9);
+      color: #fef3c7;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .topbar { padding: 8px 10px; }
+      .brand h1 { font-size: 13px; }
+      .panel { top: 118px; width: calc(100vw - 24px); }
+      .slicer-panel { top: 118px; width: calc(100vw - 24px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <h1>Tapa Pie de Trípode</h1>
+    </div>
+
+    <div class="stats">
+      <span id="statStatus" class="badge ok">Calculando...</span>
+      <span id="statTris" class="badge">0 tris</span>
+      <span id="statVol" class="badge">0.00 cm³</span>
+      <span id="statDims" class="badge">0 × 0 × 0 mm</span>
+    </div>
+
+    <div class="actions">
+      <button id="btnParams" title="Mostrar u ocultar parámetros">⚙ Parámetros</button>
+      <button id="btnRef" class="active" title="Mostrar tubo del trípode de referencia">管 Tubo Ref.</button>
+      <button id="btnSlicer" title="Abrir vista por capas">☰ Capas</button>
+      <button id="btnUndo" disabled title="Deshacer último cambio (máx. 5)">↶ Deshacer (0)</button>
+      <button id="btnExportSTL" class="primary" title="Descargar archivo STL binario">⬇ STL Binario</button>
+    </div>
+  </header>
+
+  <aside id="paramsPanel" class="panel hidden">
+    <div class="panel-header">
+      <span>Parámetros (mm)</span>
+      <button id="btnCloseParams" style="padding:3px 8px;">✕</button>
+    </div>
+    <div class="panel-hint">
+      Teclea cualquier valor o arrastra horizontalmente sobre el nombre del parámetro.
+    </div>
+    <div id="paramsList" class="panel-body"></div>
+    <div class="panel-footer">
+      <button id="btnSaveLocal">💾 Guardar</button>
+      <button id="btnLoadLocal">📂 Cargar</button>
+      <button id="btnExportJSON">⬆ Export JSON</button>
+      <button id="btnImportJSON">⬇ Import JSON</button>
+      <button id="btnReset" style="grid-column: 1 / -1;">↺ Restaurar valores por defecto</button>
+    </div>
+    <input id="fileImportJSON" type="file" accept=".json,application/json" style="display:none;" />
+  </aside>
+
+  <aside id="slicerPanel" class="slicer-panel hidden">
+    <div class="slicer-header">
+      <span>Vista por Capas (Slicer)</span>
+      <button id="btnCloseSlicer" style="padding:3px 8px;">✕</button>
+    </div>
+    <div class="slicer-row">
+      <label for="layerHeightInput">Altura de capa (mm)</label>
+      <input id="layerHeightInput" class="param-input" type="number" step="0.04" value="0.2" style="width:68px;" />
+    </div>
+    <div class="slicer-row">
+      <span id="layerInfo">Capa 1 / 1</span>
+      <span id="layerZInfo" style="color:var(--accent);font-weight:600;">Z = 0.20 mm</span>
+    </div>
+    <input id="layerSlider" type="range" min="1" max="100" value="100" />
+    <canvas id="slicerCanvas" width="256" height="256"></canvas>
+    <div class="legend">
+      <span class="legend-item"><span class="swatch" style="background:#f59e0b;"></span>Apoyado</span>
+      <span class="legend-item"><span class="swatch" style="background:#4b5563;"></span>Capa anterior</span>
+      <span class="legend-item"><span class="swatch" style="background:#ef4444;"></span>Voladizo / Puente</span>
+    </div>
+  </aside>
+
+  <div class="bottombar">
+    <div class="bg-control">
+      <span>Fondo:</span>
+      <span style="opacity:0.7;">☀</span>
+      <input id="bgDarkness" type="range" min="0" max="100" value="84" />
+      <span style="opacity:0.7;">☾</span>
+    </div>
+    <button id="btnResetCam" style="padding:5px 9px;">⌖ Centrar vista</button>
+  </div>
+
+  <div id="toast"></div>
+  <div id="errorBanner"></div>
+
+  <script>
+    // --- Diagnóstico global de errores ---
+    function showError(msg) {
+      const el = document.getElementById('errorBanner');
+      el.style.display = 'block';
+      el.textContent = 'Error en la aplicación:\n' + msg;
+    }
+    window.onerror = function (message, source, lineno, colno) {
+      showError(`${message} (${lineno}:${colno})`);
+    };
+    window.addEventListener('unhandledrejection', function (e) {
+      showError(e.reason ? (e.reason.stack || e.reason.message || String(e.reason)) : 'Promesa rechazada');
+    });
+
+    function showToast(text) {
+      const t = document.getElementById('toast');
+      t.textContent = text;
+      t.classList.add('show');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    // --- Definición de parámetros (sin límites min/max) ---
+    const STORAGE_KEY = 'stl_tapa_pie_tripode_v1';
+    const DEFAULTS = {
+      diamTubo: 16.0,
+      holgura: 0.25,
+      grosorPared: 2.4,
+      grosorBase: 4.0,
+      alturaTotal: 24.0,
+      numMuescas: 2,
+      anchoMuesca: 3.8,
+      profMuesca: 1.2,
+      suavizadoMuesca: 0.8,
+      profMuescaSec: 0.0,
+      anguloMuescaSec: 55,
+      biselBase: 1.2,
+      chaflanBoca: 0.8,
+      resolucion: 180
+    };
+
+    const PARAM_SCHEMA = [
+      { group: 'Tubo y ajuste', items: [
+        { key: 'diamTubo', label: 'Diámetro tubo', unit: 'mm', step: 0.1 },
+        { key: 'holgura', label: 'Holgura ajuste', unit: 'mm', step: 0.05 },
+        { key: 'grosorPared', label: 'Grosor pared', unit: 'mm', step: 0.1 },
+        { key: 'grosorBase', label: 'Grosor suela', unit: 'mm', step: 0.2 },
+        { key: 'alturaTotal', label: 'Altura total', unit: 'mm', step: 0.5 }
+      ]},
+      { group: 'Muescas de encaje', items: [
+        { key: 'numMuescas', label: 'Nº muescas princ.', unit: 'ud', step: 1 },
+        { key: 'anchoMuesca', label: 'Ancho muesca', unit: 'mm', step: 0.1 },
+        { key: 'profMuesca', label: 'Prof. muesca', unit: 'mm', step: 0.1 },
+        { key: 'suavizadoMuesca', label: 'Chaflán muesca', unit: 'mm', step: 0.1 },
+        { key: 'profMuescaSec', label: 'Prof. muesca 2ª', unit: 'mm', step: 0.1 },
+        { key: 'anguloMuescaSec', label: 'Ángulo muesca 2ª', unit: '°', step: 1 }
+      ]},
+      { group: 'Acabado y malla', items: [
+        { key: 'biselBase', label: 'Bisel inferior', unit: 'mm', step: 0.1 },
+        { key: 'chaflanBoca', label: 'Chaflán boca', unit: 'mm', step: 0.1 },
+        { key: 'resolucion', label: 'Segmentos radiales', unit: 'seg', step: 6 }
+      ]}
+    ];
+
+    let params = Object.assign({}, DEFAULTS);
+    let undoStack = [];
+    const MAX_UNDO = 5;
+
+    function pushUndo(prevState) {
+      undoStack.push(Object.assign({}, prevState));
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      updateUndoButton();
+    }
+
+    function updateUndoButton() {
+      const btn = document.getElementById('btnUndo');
+      btn.disabled = undoStack.length === 0;
+      btn.textContent = `↶ Deshacer (${undoStack.length})`;
+    }
+
+    // --- Función matemática del perfil polar de muescas ---
+    function notchDepthAt(theta, baseRadius, p) {
+      if (baseRadius <= 0.1) return 0;
+      let depth = 0;
+
+      function trap(deltaAngle, widthMm, profMm, smoothMm) {
+        if (profMm <= 0 || widthMm <= 0) return 0;
+        const arc = Math.abs(deltaAngle) * baseRadius;
+        const halfW = widthMm * 0.5;
+        const sm = Math.max(0.001, Math.min(Math.abs(smoothMm), halfW * 0.95));
+        const flatHalf = halfW - sm;
+        if (arc <= flatHalf) return profMm;
+        if (arc < halfW) {
+          const t = (halfW - arc) / sm;
+          // Suavizado cúbico (smoothstep) para transición limpia
+          return profMm * (t * t * (3 - 2 * t));
+        }
+        return 0;
+      }
+
+      function wrapAngle(a) {
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a < -Math.PI) a += Math.PI * 2;
+        return a;
+      }
+
+      const n = Math.max(0, Math.round(p.numMuescas));
+      for (let k = 0; k < n; k++) {
+        // Centradas en +Y (90°) y -Y (270°) para coincidir con la foto cenital
+        const target = Math.PI * 0.5 + (k * Math.PI * 2) / n;
+        const d = trap(wrapAngle(theta - target), p.anchoMuesca, p.profMuesca, p.suavizadoMuesca);
+        if (d > depth) depth = d;
+      }
+
+      if (p.profMuescaSec > 0) {
+        const secAngle = Math.PI * 0.5 - (p.anguloMuescaSec * Math.PI) / 180;
+        const dSec = trap(wrapAngle(theta - secAngle), p.anchoMuesca * 0.85, p.profMuescaSec, p.suavizadoMuesca);
+        if (dSec > depth) depth = dSec;
+      }
+
+      return depth;
+    }
+
+    // --- Perfil radial exterior e interior para cualquier altura Z (usado en 3D y en Slicer 2D) ---
+    function getProfileMetrics(p) {
+      const rTubo = p.diamTubo * 0.5;
+      const rHueco = rTubo + p.holgura;
+      const rExt = rHueco + p.grosorPared;
+      const H = p.alturaTotal;
+      const hBase = p.grosorBase;
+      const bBase = Math.max(0, Math.min(p.biselBase, rExt * 0.45, H * 0.45));
+      const bTop = Math.min(0.4, Math.max(0, (rExt - rHueco) * 0.25));
+      const cBoca = Math.max(0, Math.min(p.chaflanBoca, (rExt - rHueco) * 0.65, Math.max(0, H - hBase - 0.5)));
+      return { rTubo, rHueco, rExt, H, hBase, bBase, bTop, cBoca };
+    }
+
+    function outerRadiusAtZ(z, m) {
+      if (z < 0 || z > m.H) return 0;
+      if (m.bBase > 0.01 && z < m.bBase) {
+        return (m.rExt - m.bBase) + z;
+      }
+      if (m.bTop > 0.01 && z > m.H - m.bTop) {
+        return (m.rExt - m.bTop) + (m.H - z);
+      }
+      return m.rExt;
+    }
+
+    function innerRadiusAt(theta, z, m, p) {
+      if (z <= m.hBase) return 0;
+      const baseR = m.rHueco - notchDepthAt(theta, m.rHueco, p);
+      if (m.cBoca > 0.01 && z > m.H - m.cBoca) {
+        const t = (z - (m.H - m.cBoca)) / m.cBoca;
+        return baseR + t * m.cBoca;
+      }
+      return baseR;
+    }
+
+    // --- Generador de malla analítica 100% cerrada (Watertight Manifold) ---
+    function buildCapGeometry(p) {
+      const N = Math.max(12, Math.min(720, Math.round(p.resolucion) || 120));
+      const m = getProfileMetrics(p);
+
+      // Definimos los anillos (desde base exterior hacia arriba, boca, y bajada interior al fondo)
+      const ringSpecs = [];
+      if (m.bBase > 0.01) {
+        ringSpecs.push({ z: 0, type: 'ext', rOffset: -m.bBase });
+        ringSpecs.push({ z: m.bBase, type: 'ext', rOffset: 0 });
+      } else {
+        ringSpecs.push({ z: 0, type: 'ext', rOffset: 0 });
+      }
+
+      if (m.bTop > 0.01) {
+        ringSpecs.push({ z: m.H - m.bTop, type: 'ext', rOffset: 0 });
+        ringSpecs.push({ z: m.H, type: 'ext', rOffset: -m.bTop });
+      } else {
+        ringSpecs.push({ z: m.H, type: 'ext', rOffset: 0 });
+      }
+
+      if (m.cBoca > 0.01) {
+        ringSpecs.push({ z: m.H, type: 'int', rOffset: m.cBoca });
+        ringSpecs.push({ z: m.H - m.cBoca, type: 'int', rOffset: 0 });
+      } else {
+        ringSpecs.push({ z: m.H, type: 'int', rOffset: 0 });
+      }
+
+      ringSpecs.push({ z: m.hBase, type: 'int', rOffset: 0 });
+
+      // Vértices indexados (compartidos exactamente para verificación manifold)
+      const verts = []; // [x, y, z, ...]
+      const R = ringSpecs.length;
+
+      // Índice 0: centro base inferior (0, 0, 0)
+      verts.push(0, 0, 0);
+      // Índice 1: centro fondo interior (0, 0, hBase)
+      verts.push(0, 0, m.hBase);
+
+      // Anillos: índice = 2 + rIdx * N + i
+      for (let rIdx = 0; rIdx < R; rIdx++) {
+        const spec = ringSpecs[rIdx];
+        for (let i = 0; i < N; i++) {
+          const theta = (i * Math.PI * 2) / N;
+          let rad;
+          if (spec.type === 'ext') {
+            rad = m.rExt + spec.rOffset;
+          } else {
+            rad = (m.rHueco - notchDepthAt(theta, m.rHueco, p)) + spec.rOffset;
+          }
+          verts.push(rad * Math.cos(theta), rad * Math.sin(theta), spec.z);
+        }
+      }
+
+      const indices = [];
+      const ringStart = (rIdx) => 2 + rIdx * N;
+
+      // 1) Base inferior exterior (normal -Z): (0, ring0[i+1], ring0[i])
+      const r0 = ringStart(0);
+      for (let i = 0; i < N; i++) {
+        const next = (i + 1) % N;
+        indices.push(0, r0 + next, r0 + i);
+      }
+
+      // 2) Paredes y boca entre anillos consecutivos
+      for (let rIdx = 0; rIdx < R - 1; rIdx++) {
+        const a = ringStart(rIdx);
+        const b = ringStart(rIdx + 1);
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          indices.push(a + i, a + next, b + next);
+          indices.push(a + i, b + next, b + i);
+        }
+      }
+
+      // 3) Fondo interior (normal +Z): (1, ringLast[i], ringLast[i+1])
+      const rLast = ringStart(R - 1);
+      for (let i = 0; i < N; i++) {
+        const next = (i + 1) % N;
+        indices.push(1, rLast + i, rLast + next);
+      }
+
+      // Análisis topológico exacto (aristas dirigidas + volumen + bbox)
+      const topo = analyzeTopology(verts, indices);
+
+      // Crear BufferGeometry no indexada para normales nítidas/suaves y exportación STL directa
+      const triCount = indices.length / 3;
+      const positions = new Float32Array(indices.length * 3);
+      for (let t = 0; t < indices.length; t++) {
+        const vi = indices[t] * 3;
+        positions[t * 3] = verts[vi];
+        positions[t * 3 + 1] = verts[vi + 1];
+        positions[t * 3 + 2] = verts[vi + 2];
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geom.computeVertexNormals();
+
+      return { geometry: geom, verts, indices, topo, triCount };
+    }
+
+    // --- Verificación topológica en tiempo real ---
+    function analyzeTopology(verts, indices) {
+      const edgeMap = new Map();
+      let signedVol6 = 0;
+      let minX = Infinity, minY = Infinity, minZ = Infinity;
+      let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+
+      for (let i = 0; i < verts.length; i += 3) {
+        const x = verts[i], y = verts[i + 1], z = verts[i + 2];
+        if (x < minX) minX = x; if (x > maxX) maxX = x;
+        if (y < minY) minY = y; if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+      }
+
+      let nonManifold = 0;
+      const triCount = indices.length / 3;
+
+      for (let t = 0; t < triCount; t++) {
+        const i0 = indices[t * 3];
+        const i1 = indices[t * 3 + 1];
+        const i2 = indices[t * 3 + 2];
+
+        const edges = [[i0, i1], [i1, i2], [i2, i0]];
+        for (let e = 0; e < 3; e++) {
+          const u = edges[e][0], v = edges[e][1];
+          const key = u + '_' + v;
+          const prev = edgeMap.get(key) || 0;
+          if (prev > 0) nonManifold++;
+          edgeMap.set(key, prev + 1);
+        }
+
+        const x0 = verts[i0 * 3], y0 = verts[i0 * 3 + 1], z0 = verts[i0 * 3 + 2];
+        const x1 = verts[i1 * 3], y1 = verts[i1 * 3 + 1], z1 = verts[i1 * 3 + 2];
+        const x2 = verts[i2 * 3], y2 = verts[i2 * 3 + 1], z2 = verts[i2 * 3 + 2];
+
+        signedVol6 +=
+          x0 * (y1 * z2 - y2 * z1) +
+          y0 * (z1 * x2 - z2 * x1) +
+          z0 * (x1 * y2 - x2 * y1);
+      }
+
+      let openEdges = 0;
+      edgeMap.forEach((count, key) => {
+        const parts = key.split('_');
+        const revKey = parts[1] + '_' + parts[0];
+        if (edgeMap.get(revKey) !== count) openEdges++;
+      });
+
+      const volumeMm3 = signedVol6 / 6.0;
+      const valid = openEdges === 0 && nonManifold === 0 && volumeMm3 > 0;
+
+      return {
+        valid,
+        openEdges,
+        nonManifold,
+        volumeCm3: volumeMm3 / 1000.0,
+        triCount,
+        dimX: maxX - minX,
+        dimY: maxY - minY,
+        dimZ: maxZ - minZ
+      };
+    }
+
+    // --- Geometría de referencia: tubo de aluminio del trípode (semitransparente) ---
+    function buildTubeReferenceGeometry(p) {
+      const N = Math.max(24, Math.min(240, Math.round(p.resolucion) || 120));
+      const m = getProfileMetrics(p);
+      const rExt = m.rTubo;
+      const wall = 0.8;
+      const rInt = Math.max(1, rExt - wall);
+      const z0 = m.hBase + 0.15;
+      const z1 = m.H + 26.0;
+
+      const ringData = [
+        { z: z0, rBase: rExt },
+        { z: z1, rBase: rExt },
+        { z: z1, rBase: rInt },
+        { z: z0, rBase: rInt }
+      ];
+
+      const positions = [];
+      const pushTri = (a, b, c) => {
+        positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      };
+
+      const rings = ringData.map(rd => {
+        const pts = [];
+        for (let i = 0; i < N; i++) {
+          const theta = (i * Math.PI * 2) / N;
+          const r = rd.rBase - notchDepthAt(theta, rExt, p);
+          pts.push([r * Math.cos(theta), r * Math.sin(theta), rd.z]);
+        }
+        return pts;
+      });
+
+      for (let r = 0; r < 4; r++) {
+        const A = rings[r];
+        const B = rings[(r + 1) % 4];
+        for (let i = 0; i < N; i++) {
+          const next = (i + 1) % N;
+          pushTri(A[i], A[next], B[next]);
+          pushTri(A[i], B[next], B[i]);
+        }
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    // --- Exportador STL Binario ---
+    function exportBinarySTL(verts, indices, filename) {
+      const triCount = indices.length / 3;
+      const buffer = new ArrayBuffer(84 + triCount * 50);
+      const view = new DataView(buffer);
+
+      // Header 80 bytes
+      const header = 'Tapa Pie de Tripode - Generador STL Parametrico';
+      for (let i = 0; i < 80; i++) {
+        view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
+      }
+      view.setUint32(80, triCount, true);
+
+      let offset = 84;
+      for (let t = 0; t < triCount; t++) {
+        const i0 = indices[t * 3] * 3;
+        const i1 = indices[t * 3 + 1] * 3;
+        const i2 = indices[t * 3 + 2] * 3;
+
+        const ax = verts[i0], ay = verts[i0 + 1], az = verts[i0 + 2];
+        const bx = verts[i1], by = verts[i1 + 1], bz = verts[i1 + 2];
+        const cx = verts[i2], cy = verts[i2 + 1], cz = verts[i2 + 2];
+
+        const ux = bx - ax, uy = by - ay, uz = bz - az;
+        const vx = cx - ax, vy = cy - ay, vz = cz - az;
+        let nx = uy * vz - uz * vy;
+        let ny = uz * vx - ux * vz;
+        let nz = ux * vy - uy * vx;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len; ny /= len; nz /= len;
+
+        view.setFloat32(offset, nx, true); offset += 4;
+        view.setFloat32(offset, ny, true); offset += 4;
+        view.setFloat32(offset, nz, true); offset += 4;
+
+        view.setFloat32(offset, ax, true); offset += 4;
+        view.setFloat32(offset, ay, true); offset += 4;
+        view.setFloat32(offset, az, true); offset += 4;
+
+        view.setFloat32(offset, bx, true); offset += 4;
+        view.setFloat32(offset, by, true); offset += 4;
+        view.setFloat32(offset, bz, true); offset += 4;
+
+        view.setFloat32(offset, cx, true); offset += 4;
+        view.setFloat32(offset, cy, true); offset += 4;
+        view.setFloat32(offset, cz, true); offset += 4;
+
+        view.setUint16(offset, 0, true); offset += 2;
+      }
+
+      const blob = new Blob([buffer], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // --- Escena Three.js (Z hacia arriba para coincidir 1:1 con impresión 3D) ---
+    const container = document.getElementById('viewport');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.up.set(0, 0, 1);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.localClippingEnabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Iluminación estudio CAD
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 0.9);
+    keyLight.position.set(45, -55, 70);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xc7dcff, 0.45);
+    fillLight.position.set(-55, 40, 35);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffffff, 0.35);
+    rimLight.position.set(0, 60, -20);
+    scene.add(rimLight);
+
+    // Plano de recorte para el Slicer
+    const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 9999);
+    let slicerActive = false;
+
+    // Materiales
+    const capMaterial = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      roughness: 0.38,
+      metalness: 0.08,
+      clippingPlanes: [clipPlane],
+      side: THREE.DoubleSide
+    });
+
+    const refMaterial = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.25,
+      metalness: 0.75,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false
+    });
+
+    let capMesh = null;
+    let refMesh = null;
+    let gridHelper = null;
+    let lastMeshData = null;
+    let showRef = true;
+
+    function rebuildGrid(darknessPct) {
+      if (gridHelper) {
+        scene.remove(gridHelper);
+        gridHelper.geometry.dispose();
+        gridHelper.material.dispose();
+      }
+      const isDark = darknessPct >= 50;
+      const cCenter = isDark ? 0x6b7280 : 0x64748b;
+      const cGrid = isDark ? 0x374151 : 0xcbd5e1;
+      gridHelper = new THREE.GridHelper(120, 24, cCenter, cGrid);
+      gridHelper.rotation.x = Math.PI / 2; // Poner en plano XY (Z=0)
+      gridHelper.position.z = -0.02;
+      scene.add(gridHelper);
+    }
+
+    function updateBackground(val) {
+      const t = val / 100; // 0 = blanco, 1 = negro
+      const c = Math.round(255 * (1 - t));
+      const hex = (c << 16) | (c << 8) | c;
+      scene.background = new THREE.Color(hex);
+      rebuildGrid(val);
+    }
+
+    // --- Controles de cámara propios con Pointer Events (órbita, pan y pinch-zoom) ---
+    const camState = {
+      target: new THREE.Vector3(0, 0, 12),
+      radius: 68,
+      theta: Math.PI * 0.28, // azimut
+      phi: Math.PI * 0.34    // elevación desde +Z
+    };
+
+    function updateCamera() {
+      const sinP = Math.sin(camState.phi);
+      camera.position.set(
+        camState.target.x + camState.radius * sinP * Math.cos(camState.theta),
+        camState.target.y + camState.radius * sinP * Math.sin(camState.theta),
+        camState.target.z + camState.radius * Math.cos(camState.phi)
+      );
+      camera.lookAt(camState.target);
+    }
+
+    function resetCamera() {
+      camState.target.set(0, 0, Math.max(8, params.alturaTotal * 0.5));
+      camState.radius = Math.max(52, params.alturaTotal * 2.6);
+      camState.theta = Math.PI * 0.28;
+      camState.phi = Math.PI * 0.34;
+      updateCamera();
+    }
+
+    const activePointers = new Map();
+    let prevPinchDist = null;
+
+    container.addEventListener('pointerdown', (e) => {
+      container.setPointerCapture(e.pointerId);
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: e.button });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        prevPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      }
+    });
+
+    container.addEventListener('pointermove', (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      const prev = activePointers.get(e.pointerId);
+      const dx = e.clientX - prev.x;
+      const dy = e.clientY - prev.y;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, button: prev.button });
+
+      if (activePointers.size === 1) {
+        const isPan = prev.button === 2 || e.shiftKey;
+        if (isPan) {
+          const panSpeed = camState.radius * 0.0018;
+          const forward = new THREE.Vector3().subVectors(camState.target, camera.position).normalize();
+          const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
+          const up = new THREE.Vector3().crossVectors(right, forward).normalize();
+          camState.target.addScaledVector(right, -dx * panSpeed);
+          camState.target.addScaledVector(up, dy * panSpeed);
+        } else {
+          camState.theta -= dx * 0.008;
+          camState.phi = Math.max(0.06, Math.min(Math.PI - 0.06, camState.phi - dy * 0.008));
+        }
+        updateCamera();
+      } else if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        if (prevPinchDist && dist > 0) {
+          camState.radius = Math.max(12, Math.min(350, camState.radius * (prevPinchDist / dist)));
+          updateCamera();
+        }
+        prevPinchDist = dist;
+      }
+    });
+
+    function releasePointer(e) {
+      activePointers.delete(e.pointerId);
+      if (activePointers.size < 2) prevPinchDist = null;
+    }
+    container.addEventListener('pointerup', releasePointer);
+    container.addEventListener('pointercancel', releasePointer);
+    container.addEventListener('contextmenu', (e) => e.preventDefault());
+
+    container.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const factor = e.deltaY > 0 ? 1.09 : 0.92;
+      camState.radius = Math.max(12, Math.min(350, camState.radius * factor));
+      updateCamera();
+    }, { passive: false });
+
+    // --- Reconstrucción del modelo y estadísticas ---
+    function rebuildModel() {
+      const built = buildCapGeometry(params);
+      lastMeshData = built;
+
+      if (capMesh) {
+        scene.remove(capMesh);
+        capMesh.geometry.dispose();
+      }
+      capMesh = new THREE.Mesh(built.geometry, capMaterial);
+      scene.add(capMesh);
+
+      if (refMesh) {
+        scene.remove(refMesh);
+        refMesh.geometry.dispose();
+      }
+      refMesh = new THREE.Mesh(buildTubeReferenceGeometry(params), refMaterial);
+      refMesh.visible = showRef;
+      scene.add(refMesh);
+
+      // Actualizar estadísticas
+      const st = document.getElementById('statStatus');
+      if (built.topo.valid) {
+        st.className = 'badge ok';
+        st.textContent = '✓ Malla cerrada y sin huecos';
+      } else {
+        st.className = 'badge err';
+        st.textContent = `⚠ Abiertas: ${built.topo.openEdges} | No-manifold: ${built.topo.nonManifold}`;
+      }
+      document.getElementById('statTris').textContent = `${built.topo.triCount.toLocaleString()} tris`;
+      document.getElementById('statVol').textContent = `${built.topo.volumeCm3.toFixed(2)} cm³`;
+      document.getElementById('statDims').textContent =
+        `${built.topo.dimX.toFixed(1)} × ${built.topo.dimY.toFixed(1)} × ${built.topo.dimZ.toFixed(1)} mm`;
+
+      syncSlicerRange();
+    }
+
+    // --- Vista por capas (Slicer 3D + Mapa 2D) ---
+    function syncSlicerRange() {
+      const lh = Math.max(0.04, parseFloat(document.getElementById('layerHeightInput').value) || 0.2);
+      const totalLayers = Math.max(1, Math.ceil(Math.max(0.2, params.alturaTotal) / lh));
+      const slider = document.getElementById('layerSlider');
+      const prevMax = parseInt(slider.max, 10) || totalLayers;
+      const wasAtTop = parseInt(slider.value, 10) >= prevMax;
+      slider.max = totalLayers;
+      if (wasAtTop || parseInt(slider.value, 10) > totalLayers) {
+        slider.value = totalLayers;
+      }
+      updateSlicerView();
+    }
+
+    function updateSlicerView() {
+      const lh = Math.max(0.04, parseFloat(document.getElementById('layerHeightInput').value) || 0.2);
+      const slider = document.getElementById('layerSlider');
+      const totalLayers = parseInt(slider.max, 10);
+      const curLayer = Math.max(1, Math.min(totalLayers, parseInt(slider.value, 10)));
+      const zCur = Math.min(params.alturaTotal, curLayer * lh);
+      const zPrev = Math.max(0, (curLayer - 1) * lh);
+
+      document.getElementById('layerInfo').textContent = `Capa ${curLayer} / ${totalLayers}`;
+      document.getElementById('layerZInfo').textContent = `Z = ${zCur.toFixed(2)} mm`;
+
+      if (slicerActive) {
+        clipPlane.constant = zCur;
+      } else {
+        clipPlane.constant = 9999;
+      }
+
+      if (!slicerActive) return;
+
+      // Renderizar mapa 2D de la capa activa
+      const canvas = document.getElementById('slicerCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width;
+      const H = canvas.height;
+      const img = ctx.createImageData(W, H);
+      const data = img.data;
+
+      const m = getProfileMetrics(params);
+      const maxSpan = Math.max(10, m.rExt * 2.35);
+      const half = W * 0.5;
+      const scale = W / maxSpan; // px por mm
+
+      const rExtCur = outerRadiusAtZ(zCur - lh * 0.5, m);
+      const rExtPrev = curLayer > 1 ? outerRadiusAtZ(zPrev - lh * 0.5, m) : Infinity;
+
+      const isSolidAt = (x, y, zMid, rExt) => {
+        const r = Math.hypot(x, y);
+        if (r > rExt) return false;
+        if (zMid <= m.hBase) return true;
+        const theta = Math.atan2(y, x);
+        const rIn = innerRadiusAt(theta, zMid, m, params);
+        return r >= rIn;
+      };
+
+      const zMidCur = Math.max(0.01, zCur - lh * 0.5);
+      const zMidPrev = Math.max(0.01, zPrev - lh * 0.5);
+
+      for (let py = 0; py < H; py++) {
+        const yMm = (half - py) / scale;
+        for (let px = 0; px < W; px++) {
+          const xMm = (px - half) / scale;
+          const idx = (py * W + px) * 4;
+
+          const cur = isSolidAt(xMm, yMm, zMidCur, rExtCur);
+          const prev = curLayer === 1 ? true : isSolidAt(xMm, yMm, zMidPrev, rExtPrev);
+
+          if (cur && prev) {
+            // Material apoyado (naranja)
+            data[idx] = 245; data[idx + 1] = 158; data[idx + 2] = 11; data[idx + 3] = 255;
+          } else if (cur && !prev) {
+            // Voladizo / puente (rojo)
+            data[idx] = 239; data[idx + 1] = 68; data[idx + 2] = 68; data[idx + 3] = 255;
+          } else if (!cur && curLayer > 1 && prev) {
+            // Capa anterior visible (gris)
+            data[idx] = 75; data[idx + 1] = 85; data[idx + 2] = 99; data[idx + 3] = 255;
+          } else {
+            // Fondo oscuro con cruz sutil
+            const axis = (px === half || py === half) ? 32 : 13;
+            data[idx] = axis; data[idx + 1] = axis + 3; data[idx + 2] = axis + 9; data[idx + 3] = 255;
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    // --- Construcción dinámica del menú de parámetros (tecleo + drag en etiqueta) ---
+    const inputRefs = {};
+
+    function buildParamsUI() {
+      const list = document.getElementById('paramsList');
+      list.innerHTML = '';
+
+      PARAM_SCHEMA.forEach(group => {
+        const title = document.createElement('div');
+        title.className = 'group-title';
+        title.textContent = group.group;
+        list.appendChild(title);
+
+        group.items.forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'param-row';
+
+          const lbl = document.createElement('span');
+          lbl.className = 'param-label';
+          lbl.textContent = item.label;
+          lbl.title = 'Arrastra a izquierda o derecha para modificar';
+
+          const wrap = document.createElement('div');
+          wrap.className = 'param-input-wrap';
+
+          const inp = document.createElement('input');
+          inp.type = 'number';
+          inp.step = 'any'; // Sin límites inferior ni superior
+          inp.className = 'param-input';
+          inp.value = params[item.key];
+          inputRefs[item.key] = inp;
+
+          const unit = document.createElement('span');
+          unit.className = 'param-unit';
+          unit.textContent = item.unit;
+
+          // Edición por teclado
+          let focusSnapshot = null;
+          inp.addEventListener('focus', () => {
+            focusSnapshot = Object.assign({}, params);
+          });
+          inp.addEventListener('input', () => {
+            const v = parseFloat(inp.value);
+            if (!isNaN(v)) {
+              params[item.key] = v;
+              rebuildModel();
+            }
+          });
+          inp.addEventListener('change', () => {
+            if (focusSnapshot && focusSnapshot[item.key] !== params[item.key]) {
+              pushUndo(focusSnapshot);
+              focusSnapshot = Object.assign({}, params);
+            }
+          });
+
+          // Modificación mediante slide/arrastre en el nombre del parámetro
+          let dragStartX = null;
+          let dragStartVal = null;
+          let dragSnapshot = null;
+
+          lbl.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            lbl.setPointerCapture(e.pointerId);
+            lbl.classList.add('dragging');
+            dragStartX = e.clientX;
+            dragStartVal = params[item.key];
+            dragSnapshot = Object.assign({}, params);
+          });
+
+          lbl.addEventListener('pointermove', (e) => {
+            if (dragStartX === null) return;
+            const dx = e.clientX - dragStartX;
+            const sensitivity = e.shiftKey ? 0.25 : 1.0;
+            const deltaSteps = Math.round((dx * sensitivity) / 6);
+            const raw = dragStartVal + deltaSteps * item.step;
+            const decimals = item.step < 0.1 ? 2 : (item.step < 1 ? 1 : 0);
+            const rounded = Number(raw.toFixed(decimals));
+            if (rounded !== params[item.key]) {
+              params[item.key] = rounded;
+              inp.value = rounded;
+              rebuildModel();
+            }
+          });
+
+          const endDrag = () => {
+            if (dragStartX !== null) {
+              if (dragSnapshot && dragSnapshot[item.key] !== params[item.key]) {
+                pushUndo(dragSnapshot);
+              }
+              dragStartX = null;
+              lbl.classList.remove('dragging');
+            }
+          };
+          lbl.addEventListener('pointerup', endDrag);
+          lbl.addEventListener('pointercancel', endDrag);
+
+          wrap.appendChild(inp);
+          wrap.appendChild(unit);
+          row.appendChild(lbl);
+          row.appendChild(wrap);
+          list.appendChild(row);
+        });
+      });
+    }
+
+    function syncInputsFromParams() {
+      Object.keys(inputRefs).forEach(k => {
+        inputRefs[k].value = params[k];
+      });
+    }
+
+    // --- Eventos de botones y controles ---
+    const paramsPanel = document.getElementById('paramsPanel');
+    const slicerPanel = document.getElementById('slicerPanel');
+
+    document.getElementById('btnParams').addEventListener('click', () => {
+      const hidden = paramsPanel.classList.toggle('hidden');
+      document.getElementById('btnParams').classList.toggle('active', !hidden);
+    });
+    document.getElementById('btnCloseParams').addEventListener('click', () => {
+      paramsPanel.classList.add('hidden');
+      document.getElementById('btnParams').classList.remove('active');
+    });
+
+    document.getElementById('btnRef').addEventListener('click', () => {
+      showRef = !showRef;
+      if (refMesh) refMesh.visible = showRef;
+      document.getElementById('btnRef').classList.toggle('active', showRef);
+    });
+
+    document.getElementById('btnSlicer').addEventListener('click', () => {
+      slicerActive = !slicerActive;
+      slicerPanel.classList.toggle('hidden', !slicerActive);
+      document.getElementById('btnSlicer').classList.toggle('active', slicerActive);
+      updateSlicerView();
+    });
+    document.getElementById('btnCloseSlicer').addEventListener('click', () => {
+      slicerActive = false;
+      slicerPanel.classList.add('hidden');
+      document.getElementById('btnSlicer').classList.remove('active');
+      updateSlicerView();
+    });
+
+    document.getElementById('layerHeightInput').addEventListener('input', syncSlicerRange);
+    document.getElementById('layerSlider').addEventListener('input', updateSlicerView);
+
+    document.getElementById('btnUndo').addEventListener('click', () => {
+      if (undoStack.length === 0) return;
+      params = undoStack.pop();
+      syncInputsFromParams();
+      rebuildModel();
+      updateUndoButton();
+      showToast('Cambio deshecho');
+    });
+
+    document.getElementById('btnExportSTL').addEventListener('click', () => {
+      if (!lastMeshData) return;
+      exportBinarySTL(lastMeshData.verts, lastMeshData.indices, 'tapa_pie_tripode.stl');
+      showToast('STL binario descargado');
+    });
+
+    document.getElementById('btnSaveLocal').addEventListener('click', () => {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(params));
+      showToast('Parámetros guardados en el navegador');
+    });
+
+    document.getElementById('btnLoadLocal').addEventListener('click', () => {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (!saved) { showToast('No hay parámetros guardados'); return; }
+      try {
+        const parsed = JSON.parse(saved);
+        pushUndo(params);
+        params = Object.assign({}, DEFAULTS, parsed);
+        syncInputsFromParams();
+        rebuildModel();
+        showToast('Parámetros cargados');
+      } catch (e) {
+        showError('Error al leer localStorage: ' + e.message);
+      }
+    });
+
+    document.getElementById('btnExportJSON').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(params, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'tapa_pie_tripode_params.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON exportado');
+    });
+
+    document.getElementById('btnImportJSON').addEventListener('click', () => {
+      document.getElementById('fileImportJSON').click();
+    });
+
+    document.getElementById('fileImportJSON').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          pushUndo(params);
+          params = Object.assign({}, DEFAULTS, parsed);
+          syncInputsFromParams();
+          rebuildModel();
+          showToast('JSON importado');
+        } catch (err) {
+          showError('JSON inválido: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
+
+    document.getElementById('btnReset').addEventListener('click', () => {
+      pushUndo(params);
+      params = Object.assign({}, DEFAULTS);
+      syncInputsFromParams();
+      rebuildModel();
+      showToast('Valores por defecto restaurados');
+    });
+
+    document.getElementById('bgDarkness').addEventListener('input', (e) => {
+      updateBackground(Number(e.target.value));
+    });
+
+    document.getElementById('btnResetCam').addEventListener('click', resetCamera);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // --- Inicialización ---
+    buildParamsUI();
+    updateBackground(Number(document.getElementById('bgDarkness').value));
+    rebuildModel();
+    resetCamera();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
