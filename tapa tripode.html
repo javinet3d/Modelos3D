@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Tapa Pie de Trípode — Generador STL</title>
+  <title>Tapa Pie de Trípode (Base Ensanchada) — Generador STL</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <style>
     :root {
@@ -11,7 +11,7 @@
       --accent-hover: #d97706;
       --ok: #10b981;
       --err: #ef4444;
-      --glass-bg: rgba(20, 24, 32, 0.72);
+      --glass-bg: rgba(20, 24, 32, 0.74);
       --glass-border: rgba(255, 255, 255, 0.14);
       --text-main: #f3f4f6;
       --text-muted: #9ca3af;
@@ -43,7 +43,6 @@
     }
     #viewport:active { cursor: grabbing; }
 
-    /* Barra superior */
     .topbar {
       position: fixed;
       top: 12px;
@@ -162,7 +161,6 @@
       color: #fde68a;
     }
 
-    /* Control inferior de fondo y vistas rápidas */
     .bottombar {
       position: fixed;
       bottom: 12px;
@@ -194,13 +192,12 @@
       cursor: pointer;
     }
 
-    /* Panel de parámetros (oculto por defecto) */
     .panel {
       position: fixed;
       top: 74px;
       left: 12px;
       bottom: 66px;
-      width: 315px;
+      width: 320px;
       max-width: calc(100vw - 24px);
       z-index: 25;
       display: flex;
@@ -245,7 +242,7 @@
       padding: 10px 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 7px;
     }
 
     .group-title {
@@ -329,7 +326,7 @@
     .param-unit {
       font-size: 11px;
       color: var(--text-muted);
-      width: 22px;
+      width: 24px;
     }
 
     .panel-footer {
@@ -340,7 +337,6 @@
       gap: 6px;
     }
 
-    /* Panel Slicer (derecha, oculto por defecto) */
     .slicer-panel {
       position: fixed;
       top: 74px;
@@ -417,7 +413,6 @@
       border-radius: 3px;
     }
 
-    /* Banner de errores global */
     #errorBanner {
       position: fixed;
       bottom: 14px;
@@ -435,7 +430,6 @@
       white-space: pre-wrap;
     }
 
-    /* Toast de notificaciones */
     #toast {
       position: fixed;
       bottom: 68px;
@@ -566,21 +560,24 @@
       showToast._timer = setTimeout(() => t.classList.remove('show'), 2200);
     }
 
-    // --- Definición de parámetros (sin límites min/max) ---
-    const STORAGE_KEY = 'stl_tapa_pie_tripode_v1';
+    // --- Parámetros (sin límites min/max) ---
+    const STORAGE_KEY = 'stl_tapa_pie_tripode_v2';
     const DEFAULTS = {
       diamTubo: 16.0,
       holgura: 0.25,
       grosorPared: 2.4,
       grosorBase: 4.0,
       alturaTotal: 24.0,
+      ensancheBase: 3.5,
+      alturaEnsanche: 16.0,
+      curvaEnsanche: 1.0,
       numMuescas: 2,
       anchoMuesca: 3.8,
       profMuesca: 1.2,
       suavizadoMuesca: 0.8,
       profMuescaSec: 0.0,
       anguloMuescaSec: 55,
-      biselBase: 1.2,
+      biselBase: 1.0,
       chaflanBoca: 0.8,
       resolucion: 180
     };
@@ -592,6 +589,11 @@
         { key: 'grosorPared', label: 'Grosor pared', unit: 'mm', step: 0.1 },
         { key: 'grosorBase', label: 'Grosor suela', unit: 'mm', step: 0.2 },
         { key: 'alturaTotal', label: 'Altura total', unit: 'mm', step: 0.5 }
+      ]},
+      { group: 'Base ensanchada', items: [
+        { key: 'ensancheBase', label: 'Ensanche base', unit: 'mm', step: 0.2 },
+        { key: 'alturaEnsanche', label: 'Altura ensanche', unit: 'mm', step: 0.5 },
+        { key: 'curvaEnsanche', label: 'Curva ensanche', unit: 'exp', step: 0.05 }
       ]},
       { group: 'Muescas de encaje', items: [
         { key: 'numMuescas', label: 'Nº muescas princ.', unit: 'ud', step: 1 },
@@ -624,7 +626,7 @@
       btn.textContent = `↶ Deshacer (${undoStack.length})`;
     }
 
-    // --- Función matemática del perfil polar de muescas ---
+    // --- Perfil polar de las muescas ---
     function notchDepthAt(theta, baseRadius, p) {
       if (baseRadius <= 0.1) return 0;
       let depth = 0;
@@ -638,7 +640,6 @@
         if (arc <= flatHalf) return profMm;
         if (arc < halfW) {
           const t = (halfW - arc) / sm;
-          // Suavizado cúbico (smoothstep) para transición limpia
           return profMm * (t * t * (3 - 2 * t));
         }
         return 0;
@@ -652,7 +653,6 @@
 
       const n = Math.max(0, Math.round(p.numMuescas));
       for (let k = 0; k < n; k++) {
-        // Centradas en +Y (90°) y -Y (270°) para coincidir con la foto cenital
         const target = Math.PI * 0.5 + (k * Math.PI * 2) / n;
         const d = trap(wrapAngle(theta - target), p.anchoMuesca, p.profMuesca, p.suavizadoMuesca);
         if (d > depth) depth = d;
@@ -667,28 +667,45 @@
       return depth;
     }
 
-    // --- Perfil radial exterior e interior para cualquier altura Z (usado en 3D y en Slicer 2D) ---
+    // --- Métricas y perfiles radiales (usados por el 3D y el Slicer 2D) ---
     function getProfileMetrics(p) {
       const rTubo = p.diamTubo * 0.5;
       const rHueco = rTubo + p.holgura;
       const rExt = rHueco + p.grosorPared;
       const H = p.alturaTotal;
       const hBase = p.grosorBase;
-      const bBase = Math.max(0, Math.min(p.biselBase, rExt * 0.45, H * 0.45));
+      const ensanche = p.ensancheBase;
+      const hEns = Math.max(0.05, p.alturaEnsanche);
+      const expEns = Math.max(0.15, p.curvaEnsanche);
+      const rBaseMax = Math.max(rExt, rExt + ensanche);
+      const bBase = Math.max(0, Math.min(p.biselBase, rBaseMax * 0.45, H * 0.45));
       const bTop = Math.min(0.4, Math.max(0, (rExt - rHueco) * 0.25));
       const cBoca = Math.max(0, Math.min(p.chaflanBoca, (rExt - rHueco) * 0.65, Math.max(0, H - hBase - 0.5)));
-      return { rTubo, rHueco, rExt, H, hBase, bBase, bTop, cBoca };
+      return { rTubo, rHueco, rExt, rBaseMax, H, hBase, ensanche, hEns, expEns, bBase, bTop, cBoca };
     }
 
     function outerRadiusAtZ(z, m) {
-      if (z < 0 || z > m.H) return 0;
-      if (m.bBase > 0.01 && z < m.bBase) {
-        return (m.rExt - m.bBase) + z;
+      if (z < -1e-4 || z > m.H + 1e-4) return 0;
+      const zClamped = Math.max(0, Math.min(m.H, z));
+
+      // Ensanchamiento progresivo desde z = hEns hacia z = 0
+      let r = m.rExt;
+      if (Math.abs(m.ensanche) > 1e-4 && zClamped < m.hEns) {
+        const t = Math.max(0, Math.min(1, 1 - zClamped / m.hEns));
+        r = m.rExt + m.ensanche * Math.pow(t, m.expEns);
       }
-      if (m.bTop > 0.01 && z > m.H - m.bTop) {
-        return (m.rExt - m.bTop) + (m.H - z);
+
+      // Bisel inferior en Z = 0
+      if (m.bBase > 0.01 && zClamped < m.bBase) {
+        r -= (m.bBase - zClamped);
       }
-      return m.rExt;
+
+      // Microbisel superior en Z = H
+      if (m.bTop > 0.01 && zClamped > m.H - m.bTop) {
+        r -= (zClamped - (m.H - m.bTop));
+      }
+
+      return Math.max(0.2, r);
     }
 
     function innerRadiusAt(theta, z, m, p) {
@@ -706,50 +723,63 @@
       const N = Math.max(12, Math.min(720, Math.round(p.resolucion) || 120));
       const m = getProfileMetrics(p);
 
-      // Definimos los anillos (desde base exterior hacia arriba, boca, y bajada interior al fondo)
-      const ringSpecs = [];
-      if (m.bBase > 0.01) {
-        ringSpecs.push({ z: 0, type: 'ext', rOffset: -m.bBase });
-        ringSpecs.push({ z: m.bBase, type: 'ext', rOffset: 0 });
-      } else {
-        ringSpecs.push({ z: 0, type: 'ext', rOffset: 0 });
+      // Construimos niveles Z exteriores ordenados sin duplicados
+      const zExtRaw = [0];
+      if (m.bBase > 0.01) zExtRaw.push(m.bBase);
+
+      const zFlareStart = m.bBase > 0.01 ? m.bBase : 0;
+      const zTopBody = m.bTop > 0.01 ? (m.H - m.bTop) : m.H;
+      const zFlareEnd = Math.min(zTopBody, m.hEns);
+
+      if (Math.abs(m.ensanche) > 1e-4 && zFlareEnd > zFlareStart + 0.05) {
+        const steps = 20;
+        for (let s = 1; s <= steps; s++) {
+          zExtRaw.push(zFlareStart + ((zFlareEnd - zFlareStart) * s) / steps);
+        }
       }
 
-      if (m.bTop > 0.01) {
-        ringSpecs.push({ z: m.H - m.bTop, type: 'ext', rOffset: 0 });
-        ringSpecs.push({ z: m.H, type: 'ext', rOffset: -m.bTop });
-      } else {
-        ringSpecs.push({ z: m.H, type: 'ext', rOffset: 0 });
-      }
+      zExtRaw.push(zTopBody);
+      zExtRaw.push(m.H);
 
+      zExtRaw.sort((a, b) => a - b);
+      const zExtUnique = [];
+      for (let i = 0; i < zExtRaw.length; i++) {
+        if (zExtUnique.length === 0 || zExtRaw[i] - zExtUnique[zExtUnique.length - 1] > 1e-3) {
+          zExtUnique.push(zExtRaw[i]);
+        }
+      }
+      // Asegurar que el último es exactamente m.H
+      zExtUnique[zExtUnique.length - 1] = m.H;
+
+      const ringSpecs = zExtUnique.map(z => ({ z, type: 'ext' }));
+
+      // Boca interior y bajada hasta el fondo interior (hBase)
       if (m.cBoca > 0.01) {
         ringSpecs.push({ z: m.H, type: 'int', rOffset: m.cBoca });
         ringSpecs.push({ z: m.H - m.cBoca, type: 'int', rOffset: 0 });
       } else {
         ringSpecs.push({ z: m.H, type: 'int', rOffset: 0 });
       }
-
       ringSpecs.push({ z: m.hBase, type: 'int', rOffset: 0 });
 
-      // Vértices indexados (compartidos exactamente para verificación manifold)
-      const verts = []; // [x, y, z, ...]
+      const verts = [];
       const R = ringSpecs.length;
 
-      // Índice 0: centro base inferior (0, 0, 0)
+      // 0: centro base inferior (0, 0, 0)
       verts.push(0, 0, 0);
-      // Índice 1: centro fondo interior (0, 0, hBase)
+      // 1: centro fondo interior (0, 0, hBase)
       verts.push(0, 0, m.hBase);
 
-      // Anillos: índice = 2 + rIdx * N + i
       for (let rIdx = 0; rIdx < R; rIdx++) {
         const spec = ringSpecs[rIdx];
+        const rExtZ = spec.type === 'ext' ? outerRadiusAtZ(spec.z, m) : 0;
         for (let i = 0; i < N; i++) {
           const theta = (i * Math.PI * 2) / N;
           let rad;
           if (spec.type === 'ext') {
-            rad = m.rExt + spec.rOffset;
+            rad = rExtZ;
           } else {
-            rad = (m.rHueco - notchDepthAt(theta, m.rHueco, p)) + spec.rOffset;
+            rad = (m.rHueco - notchDepthAt(theta, m.rHueco, p)) + (spec.rOffset || 0);
           }
           verts.push(rad * Math.cos(theta), rad * Math.sin(theta), spec.z);
         }
@@ -758,14 +788,14 @@
       const indices = [];
       const ringStart = (rIdx) => 2 + rIdx * N;
 
-      // 1) Base inferior exterior (normal -Z): (0, ring0[i+1], ring0[i])
+      // Base inferior exterior (normal -Z)
       const r0 = ringStart(0);
       for (let i = 0; i < N; i++) {
         const next = (i + 1) % N;
         indices.push(0, r0 + next, r0 + i);
       }
 
-      // 2) Paredes y boca entre anillos consecutivos
+      // Paredes exteriores, boca y paredes interiores
       for (let rIdx = 0; rIdx < R - 1; rIdx++) {
         const a = ringStart(rIdx);
         const b = ringStart(rIdx + 1);
@@ -776,18 +806,15 @@
         }
       }
 
-      // 3) Fondo interior (normal +Z): (1, ringLast[i], ringLast[i+1])
+      // Fondo interior (normal +Z)
       const rLast = ringStart(R - 1);
       for (let i = 0; i < N; i++) {
         const next = (i + 1) % N;
         indices.push(1, rLast + i, rLast + next);
       }
 
-      // Análisis topológico exacto (aristas dirigidas + volumen + bbox)
       const topo = analyzeTopology(verts, indices);
 
-      // Crear BufferGeometry no indexada para normales nítidas/suaves y exportación STL directa
-      const triCount = indices.length / 3;
       const positions = new Float32Array(indices.length * 3);
       for (let t = 0; t < indices.length; t++) {
         const vi = indices[t] * 3;
@@ -800,7 +827,7 @@
       geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geom.computeVertexNormals();
 
-      return { geometry: geom, verts, indices, topo, triCount };
+      return { geometry: geom, verts, indices, topo };
     }
 
     // --- Verificación topológica en tiempo real ---
@@ -827,8 +854,7 @@
 
         const edges = [[i0, i1], [i1, i2], [i2, i0]];
         for (let e = 0; e < 3; e++) {
-          const u = edges[e][0], v = edges[e][1];
-          const key = u + '_' + v;
+          const key = edges[e][0] + '_' + edges[e][1];
           const prev = edgeMap.get(key) || 0;
           if (prev > 0) nonManifold++;
           edgeMap.set(key, prev + 1);
@@ -866,7 +892,7 @@
       };
     }
 
-    // --- Geometría de referencia: tubo de aluminio del trípode (semitransparente) ---
+    // --- Tubo de referencia (aluminio del trípode) ---
     function buildTubeReferenceGeometry(p) {
       const N = Math.max(24, Math.min(240, Math.round(p.resolucion) || 120));
       const m = getProfileMetrics(p);
@@ -920,8 +946,7 @@
       const buffer = new ArrayBuffer(84 + triCount * 50);
       const view = new DataView(buffer);
 
-      // Header 80 bytes
-      const header = 'Tapa Pie de Tripode - Generador STL Parametrico';
+      const header = 'Tapa Pie de Tripode Base Ensanchada - STL Parametrico';
       for (let i = 0; i < 80; i++) {
         view.setUint8(i, i < header.length ? header.charCodeAt(i) : 32);
       }
@@ -975,7 +1000,7 @@
       URL.revokeObjectURL(url);
     }
 
-    // --- Escena Three.js (Z hacia arriba para coincidir 1:1 con impresión 3D) ---
+    // --- Escena Three.js (Z arriba) ---
     const container = document.getElementById('viewport');
     const scene = new THREE.Scene();
 
@@ -988,7 +1013,6 @@
     renderer.localClippingEnabled = true;
     container.appendChild(renderer.domElement);
 
-    // Iluminación estudio CAD
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
     scene.add(ambientLight);
 
@@ -1004,11 +1028,9 @@
     rimLight.position.set(0, 60, -20);
     scene.add(rimLight);
 
-    // Plano de recorte para el Slicer
     const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 9999);
     let slicerActive = false;
 
-    // Materiales
     const capMaterial = new THREE.MeshStandardMaterial({
       color: 0xf59e0b,
       roughness: 0.38,
@@ -1042,25 +1064,25 @@
       const cCenter = isDark ? 0x6b7280 : 0x64748b;
       const cGrid = isDark ? 0x374151 : 0xcbd5e1;
       gridHelper = new THREE.GridHelper(120, 24, cCenter, cGrid);
-      gridHelper.rotation.x = Math.PI / 2; // Poner en plano XY (Z=0)
+      gridHelper.rotation.x = Math.PI / 2;
       gridHelper.position.z = -0.02;
       scene.add(gridHelper);
     }
 
     function updateBackground(val) {
-      const t = val / 100; // 0 = blanco, 1 = negro
+      const t = val / 100;
       const c = Math.round(255 * (1 - t));
       const hex = (c << 16) | (c << 8) | c;
       scene.background = new THREE.Color(hex);
       rebuildGrid(val);
     }
 
-    // --- Controles de cámara propios con Pointer Events (órbita, pan y pinch-zoom) ---
+    // --- Órbita, pan y pinch-zoom con Pointer Events ---
     const camState = {
       target: new THREE.Vector3(0, 0, 12),
-      radius: 68,
-      theta: Math.PI * 0.28, // azimut
-      phi: Math.PI * 0.34    // elevación desde +Z
+      radius: 72,
+      theta: Math.PI * 0.28,
+      phi: Math.PI * 0.35
     };
 
     function updateCamera() {
@@ -1075,9 +1097,9 @@
 
     function resetCamera() {
       camState.target.set(0, 0, Math.max(8, params.alturaTotal * 0.5));
-      camState.radius = Math.max(52, params.alturaTotal * 2.6);
+      camState.radius = Math.max(58, params.alturaTotal * 2.8);
       camState.theta = Math.PI * 0.28;
-      camState.phi = Math.PI * 0.34;
+      camState.phi = Math.PI * 0.35;
       updateCamera();
     }
 
@@ -1140,7 +1162,7 @@
       updateCamera();
     }, { passive: false });
 
-    // --- Reconstrucción del modelo y estadísticas ---
+    // --- Reconstrucción de malla y stats ---
     function rebuildModel() {
       const built = buildCapGeometry(params);
       lastMeshData = built;
@@ -1160,7 +1182,6 @@
       refMesh.visible = showRef;
       scene.add(refMesh);
 
-      // Actualizar estadísticas
       const st = document.getElementById('statStatus');
       if (built.topo.valid) {
         st.className = 'badge ok';
@@ -1177,7 +1198,7 @@
       syncSlicerRange();
     }
 
-    // --- Vista por capas (Slicer 3D + Mapa 2D) ---
+    // --- Slicer 3D y mapa 2D ---
     function syncSlicerRange() {
       const lh = Math.max(0.04, parseFloat(document.getElementById('layerHeightInput').value) || 0.2);
       const totalLayers = Math.max(1, Math.ceil(Math.max(0.2, params.alturaTotal) / lh));
@@ -1202,15 +1223,9 @@
       document.getElementById('layerInfo').textContent = `Capa ${curLayer} / ${totalLayers}`;
       document.getElementById('layerZInfo').textContent = `Z = ${zCur.toFixed(2)} mm`;
 
-      if (slicerActive) {
-        clipPlane.constant = zCur;
-      } else {
-        clipPlane.constant = 9999;
-      }
-
+      clipPlane.constant = slicerActive ? zCur : 9999;
       if (!slicerActive) return;
 
-      // Renderizar mapa 2D de la capa activa
       const canvas = document.getElementById('slicerCanvas');
       const ctx = canvas.getContext('2d');
       const W = canvas.width;
@@ -1219,12 +1234,15 @@
       const data = img.data;
 
       const m = getProfileMetrics(params);
-      const maxSpan = Math.max(10, m.rExt * 2.35);
+      const maxSpan = Math.max(10, m.rBaseMax * 2.35);
       const half = W * 0.5;
-      const scale = W / maxSpan; // px por mm
+      const scale = W / maxSpan;
 
-      const rExtCur = outerRadiusAtZ(zCur - lh * 0.5, m);
-      const rExtPrev = curLayer > 1 ? outerRadiusAtZ(zPrev - lh * 0.5, m) : Infinity;
+      const zMidCur = Math.max(0.01, zCur - lh * 0.5);
+      const zMidPrev = Math.max(0.01, zPrev - lh * 0.5);
+
+      const rExtCur = outerRadiusAtZ(zMidCur, m);
+      const rExtPrev = curLayer > 1 ? outerRadiusAtZ(zMidPrev, m) : Infinity;
 
       const isSolidAt = (x, y, zMid, rExt) => {
         const r = Math.hypot(x, y);
@@ -1234,9 +1252,6 @@
         const rIn = innerRadiusAt(theta, zMid, m, params);
         return r >= rIn;
       };
-
-      const zMidCur = Math.max(0.01, zCur - lh * 0.5);
-      const zMidPrev = Math.max(0.01, zPrev - lh * 0.5);
 
       for (let py = 0; py < H; py++) {
         const yMm = (half - py) / scale;
@@ -1248,16 +1263,12 @@
           const prev = curLayer === 1 ? true : isSolidAt(xMm, yMm, zMidPrev, rExtPrev);
 
           if (cur && prev) {
-            // Material apoyado (naranja)
             data[idx] = 245; data[idx + 1] = 158; data[idx + 2] = 11; data[idx + 3] = 255;
           } else if (cur && !prev) {
-            // Voladizo / puente (rojo)
             data[idx] = 239; data[idx + 1] = 68; data[idx + 2] = 68; data[idx + 3] = 255;
           } else if (!cur && curLayer > 1 && prev) {
-            // Capa anterior visible (gris)
             data[idx] = 75; data[idx + 1] = 85; data[idx + 2] = 99; data[idx + 3] = 255;
           } else {
-            // Fondo oscuro con cruz sutil
             const axis = (px === half || py === half) ? 32 : 13;
             data[idx] = axis; data[idx + 1] = axis + 3; data[idx + 2] = axis + 9; data[idx + 3] = 255;
           }
@@ -1266,7 +1277,7 @@
       ctx.putImageData(img, 0, 0);
     }
 
-    // --- Construcción dinámica del menú de parámetros (tecleo + drag en etiqueta) ---
+    // --- UI de parámetros (tecleo sin límites + drag sobre el nombre) ---
     const inputRefs = {};
 
     function buildParamsUI() {
@@ -1293,7 +1304,7 @@
 
           const inp = document.createElement('input');
           inp.type = 'number';
-          inp.step = 'any'; // Sin límites inferior ni superior
+          inp.step = 'any';
           inp.className = 'param-input';
           inp.value = params[item.key];
           inputRefs[item.key] = inp;
@@ -1302,7 +1313,6 @@
           unit.className = 'param-unit';
           unit.textContent = item.unit;
 
-          // Edición por teclado
           let focusSnapshot = null;
           inp.addEventListener('focus', () => {
             focusSnapshot = Object.assign({}, params);
@@ -1321,7 +1331,6 @@
             }
           });
 
-          // Modificación mediante slide/arrastre en el nombre del parámetro
           let dragStartX = null;
           let dragStartVal = null;
           let dragSnapshot = null;
@@ -1377,7 +1386,7 @@
       });
     }
 
-    // --- Eventos de botones y controles ---
+    // --- Eventos de controles ---
     const paramsPanel = document.getElementById('paramsPanel');
     const slicerPanel = document.getElementById('slicerPanel');
 
@@ -1423,7 +1432,7 @@
 
     document.getElementById('btnExportSTL').addEventListener('click', () => {
       if (!lastMeshData) return;
-      exportBinarySTL(lastMeshData.verts, lastMeshData.indices, 'tapa_pie_tripode.stl');
+      exportBinarySTL(lastMeshData.verts, lastMeshData.indices, 'tapa_pie_tripode_base_ancha.stl');
       showToast('STL binario descargado');
     });
 
